@@ -41,7 +41,7 @@ const moods = { ...MOODS,
 };
 const HERO_AT = [-11.0, 20.6];
 const H = createHarness({ ground: C.ground, stock: '#f7f1e6', mood: 'spring', moods, play: true,
-  view: { pitch: 30, dist: 98, yaw: 45, target: [-6.0, 10.0, 0.0] }, testView: { dist: 34, target: [1, 2, -2] },
+  view: { pitch: 30, dist: 98, yaw: 45, target: [-6.0, 10.0, 0.0], fpStartYaw: 12 },   // fpStartYaw: 1인칭을 처음 켜면 교문에서 오르막(본관 쪽)을 본다 testView: { dist: 34, target: [1, 2, -2] },
   bounds: { x0: -72, x1: 76, z0: -64, z1: 52 },
   walkArea: { x0: -21, x1: 27, z0: -13, z1: 26 }, camBox: { x0: -8, x1: 6, z0: -2, z1: 12 }, subject: HERO_AT,
   // 성능: 초점 흐림 탭 40 -> 24, 화면 접촉 그늘(SSAO) 끔, 샤픈 끔 (three-js.md 9장의 저사양 단계)
@@ -223,6 +223,11 @@ function mainHall() {
     const sx = s0[0] + dir[0] * RUN * (k + 0.5), sz = s0[1] + dir[1] * RUN * (k + 0.5), sy = MAIN_Y + (LOW_Y - MAIN_Y) * (k + 0.5) / STEPS;
     const card = makeCard(P2.shape.rect(STAIR_W, RUN + 0.1).map(([px, pz]) => [px, pz - (RUN + 0.1) / 2]), { paint: K.paintGranite, paper: H.paper, thickness: 0.12, edgeWidth: 0.05, pxPerUnit: 40, seed: 700 + k, folds: [] });
     card.rotation.x = -Math.PI / 2; const grp = new H.THREE.Group(); grp.add(card); grp.position.set(sx, sy + 0.08, sz); grp.rotation.y = Math.PI * 0.25; H.scene.add(grp);
+    // 챌면(세운 판): 디딤판 앞 끝에서 아래 땅까지 — 1인칭으로 가까이 볼 때 계단 사이로 땅이 비치지 않게
+    const rh = Math.max(0.2, sy + 0.08 - gy(sx + dir[0] * (RUN / 2 + 0.05), sz + dir[1] * (RUN / 2 + 0.05)) + 0.06);
+    const riser = makeCard(P2.shape.rect(STAIR_W, rh), { paint: K.paintGranite, paper: H.paper, thickness: 0.06, edgeWidth: 0.04, pxPerUnit: 30, seed: 730 + k, folds: [] });
+    riser.position.set(0, -rh, 0); const rg = new H.THREE.Group(); rg.add(riser);
+    rg.position.set(sx + dir[0] * (RUN / 2 + 0.04), sy + 0.08, sz + dir[1] * (RUN / 2 + 0.04)); rg.rotation.y = Math.PI * 0.25; H.scene.add(rg);
   }
   // 계단 옆벽(화강암 볼): 계단 양옆을 따라 비스듬히 내려가는 벽 카드. 그 뒤로 계단 단(端)과 땅의 단차가 숨는다
   for (const sd of [1, -1]) {
@@ -265,6 +270,7 @@ function gymField() {
     const gyU = (u) => Math.max(0, lows[Math.round(u * n)] - base);
     const card = makeCard([[-L / 2 - 0.12, 0], [L / 2 + 0.12, 0], [L / 2 + 0.12, top - base], [-L / 2 - 0.12, top - base]], { paint: K.paintGymFace({ gy: gyU, balcony }), paper: H.paper, thickness: 0.1, edgeWidth: 0.06, pxPerUnit: 40, seed: 600 + seed, folds: ['bottom'] });
     const hd = popup(null, null, { node: card, height: top - base, x: (ax + bx) / 2, z: (az + bz) / 2, yaw, level: true, y: base, sight: false }); hd.group.name = 'gym wall';
+    walk.wall(ax, az, bx, bz, { r: 0.3 });   // 1인칭으로 벽에 코를 박지 않게: 벽 카드도 걷기를 막는다
     if (portalAt != null) {
       const pw = 2.6, t = portalAt, px = ax + (bx - ax) * t + nx * 0.14, pz = az + (bz - az) * t + nz * 0.14, py = lows[Math.round(t * n)] - 0.05, ph = Math.min(top - py - 0.15, 2.2);
       if (ph > 0.8) { const pc = makeCard(P2.shape.rect(pw, ph), { paint: K.paintGymFace({ portal: true }), paper: H.paper, thickness: 0.1, edgeWidth: 0.06, pxPerUnit: 40, seed: 650 + seed, folds: ['bottom'] });
@@ -326,6 +332,7 @@ function retaining(poly, yTop, { gaps = [], out = 0.05, skip = null } = {}) {
       const base = Math.min(...lows) - 0.08, hh = yTop + 0.35 - base; if (hh < 0.6) continue;
       const card = makeCard([[-sl / 2 - 0.02, 0], [sl / 2 + 0.02, 0], [sl / 2 + 0.02, hh], [-sl / 2 - 0.02, hh]], { paint: K.paintRetain({ gy: (u) => Math.max(0, lows[Math.round(u * 8)] - base) }), paper: H.paper, thickness: 0.1, edgeWidth: 0.05, pxPerUnit: 34, seed: 820 + i * 17 + k, folds: ['bottom'] });
       popup(null, null, { node: card, height: hh, x: cx, z: cz, yaw: Math.atan2(nx, nz), level: true, y: base, sight: false });
+      walk.wall(cx - ux * sl / 2, cz - uz * sl / 2, cx + ux * sl / 2, cz + uz * sl / 2, { r: 0.3 });
     }
   }
 }
@@ -369,7 +376,7 @@ function buildWorld() {
     if (Math.hypot(x - HERO_AT[0], z - HERO_AT[1]) < 1.6 || Math.abs(z - gz) < 2.6 || inFoot(x, z, 0.3) || inField(x, z, 1.2) || nearStairs(x, z, 0.6) || Math.abs(polyDist(x, z, MAIN_PAD)) < 0.9 || Math.abs(polyDist(x, z, NEW_PAD)) < 0.9 || STU.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 1.0)) continue;
     const h = popup(...K.student(rnd), { x, z, scale: 0.92 + rnd() * 0.1, sway: 0.15 }); STU.push([x, z, h]);
   }
-  for (const [x, z] of [[-5.4, 21.4], [-17.0, 21.4], [-10.6, 1.9], [-1.0, 5.9]]) for (let i = 0; i < 3; i++) { rnd = P2.rng(700 + x * 10 + i); const sx = x + (i - 1) * 0.75, sz = z + (rnd() - 0.5) * 0.5;
+  for (const [x, z] of [[-5.4, 21.4], [-17.0, 21.4], [-10.6, 1.9], [3.6, 5.9]]) for (let i = 0; i < 3; i++) { rnd = P2.rng(700 + x * 10 + i); const sx = x + (i - 1) * 0.75, sz = z + (rnd() - 0.5) * 0.5;
     if (inFoot(sx, sz, 0.2) || inField(sx, sz, 1.2) || nearStairs(sx, sz, 0.4) || Math.abs(polyDist(sx, sz, NEW_PAD)) < 0.8 || !H.inReach(sx, sz, 0.1, 1)) continue; const h = popup(...K.student(rnd), { x: sx, z: sz, scale: 0.92 }); STU.push([sx, sz, h]); }
   // 운동장에서 공 차는 학생들
   for (const [x, z] of [[-3.5, 10.5], [-1.0, 12.8], [2.5, 9.5], [0.8, 11.6]]) { rnd = P2.rng(750 + x * 10); const h = popup(...K.student(rnd, { step: true }), { x, z, scale: 0.85, y: FIELD_Y + 0.02 }); STU.push([x, z, h]); }
@@ -440,7 +447,7 @@ function buildWorld() {
   life.fallers({ count: 260, cut: 'petal', colors: ['#f8d0da', '#f6c0ce', '#fff0f3', '#f2b0c2'], size: [0.07, 0.11], fall: [0.25, 0.45], sway: 0.8, tumble: 1.6, land: 6 });
   life.flock({ size: 5, height: 5.0, colors: ['#3a3440', '#f2efe8'] });
   for (const [h, behaviour] of LIFE) life.critter(h.group, { behaviour, hero: H.hero.group.position, walk: H.walk, roam: 1.2 });
-  STU.forEach(([, , h], i) => { if (i % 3 === 0) life.critter(h.group, { behaviour: 'pet', hero: H.hero.group.position, walk: H.walk, roam: 0.8, speed: 0.5 }); });
+  STU.forEach(([x, z, h], i) => { if (i % 3 === 0) life.critter(h.group, { behaviour: 'pet', hero: H.hero.group.position, walk: H.walk, roam: 0.8, speed: 0.5 }); else H.walk.solid(x, z, 0.12); });   // 서 있는 학생은 통과하지 않는다(1인칭에서 얼굴에 붙지 않게)
   life.setNight(0);
   life.reset(H.target);
   H.onStep((t, dt) => life.update(dt, H.target));
