@@ -101,6 +101,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   scene.background = new THREE.Color(ground);
   const view = { yaw: 0, pitch: 47, dist: 66, fov: 26, ...view0 };
   view.tyaw = view.yaw; view.tpitch = view.pitch;
+  const YAW0 = view.yaw;   // [디미고] 드래그로 둘러보기는 처음 방향 ±12도 (원래는 0 기준 ±12: 돌려 둔 카메라가 첫 드래그에 튀었다)
   if (flags.TEST) view.dist = testView.dist;          // close enough to judge edges, fibre, shadows, blur
   if (Q.get('closer')) view.closer = Number(Q.get('closer'));   // ?closer=1.3: a tall frame comes closer (below)
   // The output frame. ?size=WxH (or size): exactly that many pixels (a video or still format, references/formats.md),
@@ -498,7 +499,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     addEventListener('pointermove', (e) => {
       if (!drag) return;
       drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
-      view.tyaw = THREE.MathUtils.clamp(view.tyaw - e.movementX * 0.15, -12, 12);      // the world is filled where the camera
+      view.tyaw = THREE.MathUtils.clamp(view.tyaw - e.movementX * 0.15, YAW0 - 12, YAW0 + 12);      // the world is filled where the camera
       view.tpitch = THREE.MathUtils.clamp(view.tpitch + e.movementY * 0.12, 40, 55);  // looks; never so low the far edge shows
     });
     addEventListener('pointerup', () => { if (drag && drag.moved < 6) setOpen(!up); drag = null; });

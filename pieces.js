@@ -398,3 +398,181 @@ export function cat(coat = '#d98a3e') {
     g.fillStyle = ink('#2a1e20', 'print'); D.ell(g, 0.42, 0.58, 0.025, 0.03);
   }, { w: 1.7, h: 0.9, name: 'cat' });
 }
+
+// ==== 사진 기준 건물 인쇄 (본관 · 신관 · 체육관 · 학봉관) ====================================================
+// 본관: 청록 유리 커튼월 + 테라코타 벽돌 기둥·1층, 가운데 흰 띠 원통 코어(분홍 원 로고), 납작한 지붕.
+export const BG = { glass: '#5e9a98', glassD: '#3f6f72', glassL: '#8fb8c0', mull: '#3a4e50', brick: '#c98b6f', brickD: '#a8705a', white: '#eef0ee', grey: '#dadde0', logo: '#d2386a', bronze: '#8a6a4c', gold: '#c8ae85' };
+/** 본관 날개 한 면(길이 L): 1층 벽돌 + 위 4층 유리 격자, 양 끝 벽돌 기둥. 짧은 면은 벽돌 탑. */
+export function paintWing({ floors = 5, F = 0.85, base = 0.35, end = false } = {}) {
+  return (P) => {
+    const { box, r } = P, x0 = box.x0, W = box.w, top = box.y1;
+    P.gradient(BG.brickD, BG.brick, 0); P.felt(0.5);
+    P.marks('brick', { color: P2.shade(BG.brick, -0.3), alpha: 0.35, size: 0.035 });
+    const g0 = base + F, pier = end ? W : Math.min(0.8, W * 0.14);
+    if (!end) {
+      // 유리 커튼월: 바탕 청록, 하늘 반사 사선, 멀리언 격자, 층 띠
+      P.layer((g) => g.fillRect(x0 + pier, g0, W - 2 * pier, top - g0 - 0.35), BG.glass, { lip: 0.6, depth: 0.5 });
+      P.draw((g) => {
+        for (let k = 0; k < 6; k++) { const x = x0 + pier + r() * (W - 2 * pier), w = 0.4 + r() * 0.8; g.fillStyle = P2.rgba(BG.glassL, 0.45); g.beginPath(); g.moveTo(x, g0); g.lineTo(x + w, g0); g.lineTo(x + w + 1.2, top - 0.35); g.lineTo(x + 1.2, top - 0.35); g.closePath(); g.fill(); }
+        g.fillStyle = P2.rgba(BG.glassD, 0.5); for (let k = 0; k < 5; k++) { const x = x0 + pier + r() * (W - 2 * pier - 0.5); g.fillRect(x, g0 + Math.floor(r() * (floors - 1)) * F + 0.05, 0.42, F - 0.1); }
+        g.fillStyle = BG.mull; const n = Math.max(3, Math.round((W - 2 * pier) / 0.5));
+        for (let i = 0; i <= n; i++) g.fillRect(x0 + pier + i * (W - 2 * pier) / n - 0.015, g0, 0.03, top - g0 - 0.35);
+        for (let f = 0; f <= floors - 1; f++) g.fillRect(x0 + pier, g0 + f * F - 0.03, W - 2 * pier, 0.06);
+      });
+      // 1층: 벽돌 사이 띠창
+      P.draw((g) => { g.fillStyle = '#4a5a5c'; g.fillRect(x0 + pier + 0.15, base + F * 0.3, W - 2 * pier - 0.3, F * 0.4); g.fillStyle = P2.rgba('#e8dcc8', 0.5); for (let x = x0 + pier + 0.6; x < x0 + W - pier - 0.2; x += 0.6) g.fillRect(x, base + F * 0.3, 0.03, F * 0.4); });
+    } else {
+      // 날개 끝 벽돌 탑: 작은 창 세로 줄 + 꼭대기 처마돌
+      P.draw((g) => { g.fillStyle = '#4a5a5c'; for (let f = 1; f < floors; f++) g.fillRect(x0 + W / 2 - 0.18, base + f * F + F * 0.3, 0.36, F * 0.45); });
+    }
+    P.layer((g) => g.fillRect(x0 - 1, top - 0.35, W + 2, 1), BG.grey, { lip: 0.7, depth: 0.5 });   // 지붕 테두리 띠
+    P.layer((g) => g.fillRect(x0 - 1, -1, W + 2, base + 1), P2.shade(BG.brick, -0.25), { lip: 0.5, depth: 0.4 });
+    P.innerShade('#3a2a24', { alpha: 0.22, blurPx: 10 });
+  };
+}
+/** 원통 코어 한 조각: 층마다 유리 띠와 흰 띠, 꼭대기 흰 띠. */
+export function paintDrum({ floors = 5, F = 0.85, base = 0.35, logo = false } = {}) {
+  return (P) => {
+    const { box } = P, x0 = box.x0, W = box.w, top = box.y1;
+    P.gradient(BG.grey, BG.white, 0); P.felt(0.4);
+    P.draw((g) => { for (let f = 1; f < floors; f++) { const y = base + f * F; g.fillStyle = BG.glass; g.fillRect(x0 - 1, y + F * 0.22, W + 2, F * 0.56); g.fillStyle = P2.rgba(BG.glassL, 0.5); g.fillRect(x0 - 1, y + F * 0.6, W + 2, F * 0.08); } });
+    P.draw((g) => { g.fillStyle = '#3a4e50'; g.fillRect(x0 - 1, base, W + 2, F * 0.8); });   // 1층 유리 현관 홀
+    P.layer((g) => g.fillRect(x0 - 1, top - 0.75, W + 2, 1), '#f7f7f4', { lip: 0.7, depth: 0.5 });
+    if (logo) { const cx = x0 + W / 2, cy = top - 0.38, R = Math.min(0.3, W * 0.4);
+      P.layer((g) => { g.lineWidth = R * 0.3; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R * 0.62, 0.5, Math.PI * 1.85); g.stroke(); g.beginPath(); g.arc(cx + R * 0.1, cy, R * 0.22, 0, 7); g.fill(); }, BG.logo, { lip: 0.6, depth: 0.4 }); }
+    P.innerShade('#3a3a40', { alpha: 0.18, blurPx: 8 });
+  };
+}
+/** 분홍 원 로고(소용돌이) 원판. */
+export const paintLogo = (P) => {
+  const { box } = P, cx = box.x0 + box.w / 2, cy = box.y0 + box.h / 2, R = box.w / 2;
+  P.fill('#f7f7f4');
+  P.layer((g) => { g.lineWidth = R * 0.26; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R * 0.55, 0.5, Math.PI * 1.85); g.stroke(); g.beginPath(); g.arc(cx + R * 0.08, cy, R * 0.18, 0, 7); g.fill(); }, BG.logo, { lip: 0.6, depth: 0.4 });
+};
+/** 본관 현관: 금빛 기둥 둘 + 청동 차양 + 유리문. */
+export function entrance() {
+  return P2.drawnPiece((g, ink) => {
+    g.fillStyle = ink('#3a4e50'); D.rect(g, -0.75, 0, 1.5, 0.95);
+    g.fillStyle = ink(P2.rgba('#cfe0e0', 1), 'print'); D.rect(g, -0.02, 0, 0.04, 0.95); D.rect(g, -0.75, 0.9, 1.5, 0.05);
+    g.fillStyle = ink(BG.gold); D.rect(g, -0.85, 0, 0.14, 1.12, 0.05); D.rect(g, 0.71, 0, 0.14, 1.12, 0.05);
+    g.fillStyle = ink(BG.bronze); D.rect(g, -1.1, 1.08, 2.2, 0.2, 0.03);
+  }, { w: 2.4, h: 1.35, name: 'entrance' });
+}
+// 신관: 모래색 벽 + 짙은 띠창(층마다 가로로 이어짐), 모서리 원통, 뒤쪽 높은 동은 흰 위층·사각 창 + 짙은 회색 모임지붕.
+export const SG = { wall: '#d6be98', wallL: '#ede3d2', ribbon: '#3e4e5e', ribbonL: '#6a7e90', white: '#f2efe8', roof: '#6b6b6b' };
+export function paintRibbon({ floors = 4, F = 0.85, base = 0.35, upperWhite = 0, sign = '' } = {}) {
+  return (P) => {
+    const { box, r } = P, x0 = box.x0, W = box.w, top = box.y1;
+    P.gradient(P2.shade(SG.wall, -0.08), SG.wall, 0); P.felt(0.5);
+    const ribbonFloors = floors - upperWhite;
+    if (upperWhite) P.layer((g) => g.fillRect(x0 - 1, base + ribbonFloors * F, W + 2, top), SG.white, { lip: 0.6, depth: 0.4 });
+    P.draw((g) => {
+      for (let f = 0; f < ribbonFloors; f++) { const y = base + f * F + F * 0.3; g.fillStyle = SG.ribbon; g.fillRect(x0 - 1, y, W + 2, F * 0.45); g.fillStyle = P2.rgba(SG.ribbonL, 0.6); for (let x = x0 + 0.35; x < x0 + W; x += 0.55) g.fillRect(x, y, 0.03, F * 0.45); g.fillStyle = P2.rgba('#ffffff', 0.18); g.fillRect(x0 - 1, y + F * 0.32, W + 2, F * 0.05); }
+      for (let f = ribbonFloors; f < floors; f++) { const y = base + f * F + F * 0.28; for (let x = x0 + 0.3; x < x0 + W - 0.3; x += 0.7) { g.fillStyle = SG.ribbon; g.fillRect(x, y, 0.36, 0.36); } }
+    });
+    P.layer((g) => { for (let f = 0; f < ribbonFloors; f++) g.fillRect(x0 - 1, base + f * F + F * 0.26, W + 2, 0.05); }, SG.wallL, { lip: 0.4, depth: 0.25, shadow: 0.6 });
+    P.layer((g) => g.fillRect(x0 - 1, top - 0.22, W + 2, 1), SG.white, { lip: 0.7, depth: 0.5 });   // 흰 난간 테두리
+    P.layer((g) => g.fillRect(x0 - 1, -1, W + 2, base + 1), P2.shade(SG.wall, -0.25), { lip: 0.5, depth: 0.4 });
+    if (sign) { P.layer((g) => g.fillRect(x0 + 0.3, base + F * 0.82, Math.min(W - 0.6, sign.length * 0.3 + 0.4), 0.36), C.navy, { lip: 0.7, depth: 0.5 });
+      P.layer((g) => text(g, sign, x0 + 0.3 + Math.min(W - 0.6, sign.length * 0.3 + 0.4) / 2, base + F * 0.82 + 0.18, 0.24, C.cream), C.cream, { lip: 0.3, depth: 0.25 }); }
+    P.innerShade('#3a3024', { alpha: 0.22, blurPx: 10 });
+  };
+}
+export const paintSlate = (P) => { P.gradient('#5e5e60', SG.roof, 0); P.felt(0.5); P.marks('hatch', { color: '#4a4a4c', alpha: 0.4, size: 0.04, angle: 0 }); P.innerShade('#2a2a2c', { alpha: 0.25, blurPx: 8 }); };
+export const paintFlatRoof = (color = '#d9d4ca', edge = '#f2efe8') => (P) => { const { box } = P; P.gradient(P2.shade(color, -0.05), color, 0); P.felt(0.5); P.marks('dab', { color: P2.shade(color, -0.12), alpha: 0.25, size: 0.08, density: 0.3 }); P.innerShade(P2.shade(color, -0.5), { alpha: 0.18, blurPx: 10 }); };
+// 체육관(운동장 아래 반지하): 밝은 회베이지 석재 패널, 1층 들어간 아케이드(사각 기둥 + 짙은 유리), 가운데 둥근 발코니,
+// 한쪽 끝은 빨간 벽돌 기둥 문(차가 드나드는 통로). 위쪽 가장자리 = 운동장 높이. gy(u) = 그 자리 땅 높이(카드 바닥 기준).
+export const GY = { stone: '#d8d1c6', stoneD: '#c9c1b5', joint: '#bfb6a8', recess: '#b8aea1', glass: '#2f3438', brick: '#a8553f' };
+export function paintGymFace({ gy = () => 0, balcony = false, portal = false } = {}) {
+  return (P) => {
+    const { box, r } = P, x0 = box.x0, W = box.w, top = box.y1;
+    P.gradient(GY.stoneD, GY.stone, 0); P.felt(0.45);
+    P.draw((g) => { g.fillStyle = GY.joint; for (let x = x0 + 0.9; x < x0 + W; x += 0.9) g.fillRect(x, -1, 0.025, top + 1); for (let y = top - 0.5; y > -1; y -= 0.45) g.fillRect(x0 - 1, y, W + 2, 0.025); });
+    if (portal) {   // 빨간 벽돌 기둥 문 + 어두운 통로
+      P.layer((g) => { g.fillRect(x0 + W * 0.18, -1, W * 0.64, top - 0.55 + 1); }, '#3a3632', { lip: 0.7, depth: 0.6 });
+      P.layer((g) => { g.fillRect(x0 + W * 0.08, -1, W * 0.14, top - 0.4 + 1); g.fillRect(x0 + W * 0.78, -1, W * 0.14, top - 0.4 + 1); g.fillRect(x0 + W * 0.05, top - 0.62, W * 0.9, 0.22); }, GY.brick, { lip: 0.7, depth: 0.6 });
+      P.marks('brick', { color: '#7a3a2a', alpha: 0.35, size: 0.03 });
+    } else {
+      // 아케이드: 드러난 높이만큼(땅을 따라) 짙은 유리 + 사각 기둥. 묻힌 곳은 그리지 않음
+      const room = (u) => Math.max(0, Math.min(1.05, top - 0.75 - gy(u)));
+      const n = Math.max(2, Math.round(W / 0.25));
+      P.layer((g) => { g.beginPath(); g.moveTo(x0, gy(0) - 0.05); for (let i = 0; i <= n; i++) { const u = i / n; g.lineTo(x0 + u * W, gy(u) - 0.05); } for (let i = n; i >= 0; i--) { const u = i / n; g.lineTo(x0 + u * W, gy(u) + room(u)); } g.closePath(); g.fill(); }, GY.glass, { lip: 0.6, depth: 0.6 });
+      P.layer((g) => { for (let x = x0 + 0.5; x < x0 + W - 0.2; x += 1.0) { const u = (x - x0) / W; if (room(u) < 0.4) continue; g.fillRect(x - 0.11, gy(u) - 0.1, 0.22, room(u) + 0.15); } }, GY.stone, { lip: 0.6, depth: 0.5 });
+      P.draw((g) => { g.fillStyle = P2.rgba('#8fa0a8', 0.35); for (let x = x0 + 0.2; x < x0 + W; x += 0.5) { const u = (x - x0) / W; if (room(u) < 0.3) continue; g.fillRect(x, gy(u), 0.04, room(u)); } });
+      P.layer((g) => { for (let x = x0 + 0.6; x < x0 + W - 0.5; x += 1.8) { const u = (x - x0) / W; if (gy(u) + 1.4 < top - 0.45) g.fillRect(x, top - 0.95, 0.5, 0.42); } }, GY.recess, { lip: 0.4, depth: -0.5, shadow: 0.8 });
+      if (balcony) {   // 가운데 둥근 캔틸레버 발코니 + 사각 패널 셋
+        const cx = x0 + W * 0.5, bw = Math.min(W * 0.4, 3.2);
+        P.layer((g) => { g.beginPath(); g.moveTo(cx - bw / 2, top - 0.25); g.lineTo(cx + bw / 2, top - 0.25); g.quadraticCurveTo(cx + bw / 2, top - 1.15, cx, top - 1.15); g.quadraticCurveTo(cx - bw / 2, top - 1.15, cx - bw / 2, top - 0.25); g.fill(); }, '#e6e0d6', { lip: 0.8, depth: 0.8 });
+        P.layer((g) => { for (const dx of [-0.6, 0, 0.6]) g.fillRect(cx + dx - 0.17, top - 0.85, 0.34, 0.34); }, GY.recess, { lip: 0.3, depth: -0.5, shadow: 0.7 });
+      }
+    }
+    P.layer((g) => g.fillRect(x0 - 1, top - 0.2, W + 2, 1), '#e9e4da', { lip: 0.7, depth: 0.5 });   // 운동장 가장자리 갓돌
+    P.innerShade('#3a3630', { alpha: 0.25, blurPx: 10 });
+  };
+}
+/** 운동장 북쪽 낮은 관람석: 회색 계단 띠 + 파랑·분홍 좌석 줄. */
+export const paintBleacher = (P) => {
+  const { box } = P, x0 = box.x0, W = box.w, h = box.y1;
+  P.gradient('#b9bcbe', '#cfd1d2', 0); P.felt(0.4);
+  const n = Math.max(2, Math.round(h / 0.22));
+  P.layer((g) => { for (let k = 0; k < n; k++) g.fillRect(x0 - 1, (k + 1) * h / (n + 1) - 0.02, W + 2, 0.04); }, '#a3a6a8', { lip: 0.4, depth: 0.3, shadow: 0.6 });
+  P.layer((g) => { for (let k = 0; k < n; k++) for (let x = x0 + 0.2; x < x0 + W - 0.2; x += 0.32) if ((Math.floor(x / 0.32) + k) % 5 !== 0) g.fillRect(x, (k + 1) * h / (n + 1) + 0.02, 0.22, 0.09); }, '#3a6fb0', { lip: 0.5, depth: 0.3 });
+  P.layer((g) => { for (let k = 0; k < n; k++) for (let x = x0 + 0.2; x < x0 + W - 0.2; x += 0.32) if ((Math.floor(x / 0.32) + k) % 5 === 0) g.fillRect(x, (k + 1) * h / (n + 1) + 0.02, 0.22, 0.09); }, '#b0506a', { lip: 0.5, depth: 0.3 });
+  P.innerShade('#3a3a40', { alpha: 0.2, blurPx: 8 });
+};
+/** 운동장 공막이 펜스: 짙은 남색 기둥과 가로대(사이는 뚫림). 반환 [pts, paint, holes]. */
+export function ballFence(L, h = 1.5) {
+  const pts = [[-L / 2, 0], [L / 2, 0], [L / 2, h], [-L / 2, h]], holes = [], pw = 0.08, rails = [0.05, 0.5, 1.0, h - 0.06];
+  const n = Math.max(1, Math.round(L / 1.6)), sp = L / n;
+  for (let i = 0; i < n; i++) for (let k = 0; k < rails.length - 1; k++) { const xa = -L / 2 + i * sp + pw / 2 + 0.02, xb = -L / 2 + (i + 1) * sp - pw / 2 - 0.02, ya = rails[k] + 0.04, yb = rails[k + 1] - 0.04; if (xb - xa > 0.1 && yb - ya > 0.1) holes.push([[xa, ya], [xa, yb], [xb, yb], [xb, ya]]); }
+  const paint = (P) => { P.fill('#2c3550'); P.felt(0.3); };
+  return [pts, paint, holes];
+}
+/** 붉은 단풍(홍단풍) — 벚나무 윤곽에 짙은 자주 잎. */
+export function maple(r, o = {}) { return cherry(r, { ...o, color: '#9a3346' }); }
+/** 학봉관(기숙사): 모래색 벽돌 + 짙은 갈색 벽돌 테두리, 방마다 창. */
+export function paintHakbong({ floors = 5, F = 0.85, base = 0.35, gable = false } = {}) {
+  return (P) => {
+    const { box, r } = P, x0 = box.x0, W = box.w, wallH = base + floors * F + 0.35;
+    P.gradient('#cfb488', '#dcc49c', 0); P.felt(0.5);
+    P.marks('brick', { color: '#a88a62', alpha: 0.3, size: 0.035 });
+    const n = Math.max(2, Math.round(W / 0.75)), uw = W / n;
+    P.draw((g) => { for (let f = 0; f < floors; f++) for (let u = 0; u < n; u++) { const x = x0 + u * uw + uw * 0.22, y = base + f * F + F * 0.28, w = uw * 0.56, h = F * 0.48; g.fillStyle = r() < 0.2 ? '#4a5a66' : '#7d97a8'; g.fillRect(x, y, w, h); g.fillStyle = '#efe6d6'; g.fillRect(x - 0.03, y - 0.05, w + 0.06, 0.05); } });
+    P.layer((g) => { g.fillRect(x0 - 1, -1, W + 2, base + 1); g.fillRect(x0 - 1, wallH - 0.35, W + 2, 0.3); for (let f = 1; f < floors; f++) g.fillRect(x0 - 1, base + f * F + 0.02, W + 2, 0.06); g.fillRect(x0 - 0.5, -1, 0.75, wallH + 1); g.fillRect(x0 + W - 0.25, -1, 0.75, wallH + 1); }, '#8a5a3e', { lip: 0.6, depth: 0.5 });
+    if (!gable) { const cx = x0 + W / 2; P.layer((g) => g.fillRect(cx - 0.9, -1, 1.8, wallH + 1), '#9a6a4c', { lip: 0.8, depth: 0.7 });
+      P.draw((g) => { for (let f = 0; f < floors; f++) { g.fillStyle = '#7d97a8'; g.fillRect(cx - 0.55, base + f * F + F * 0.25, 1.1, F * 0.5); g.fillStyle = '#efe6d6'; g.fillRect(cx - 0.7, base + f * F + F * 0.2, 1.4, 0.07); } }); }
+    P.innerShade('#3a2a1c', { alpha: 0.24, blurPx: 10 });
+  };
+}
+export const paintHipRoof = (P) => { P.gradient('#6e6052', '#7b6b5c', 0); P.felt(0.5); P.marks('hatch', { color: '#5a4e42', alpha: 0.4, size: 0.04, angle: 0 }); P.innerShade('#2a2018', { alpha: 0.25, blurPx: 8 }); };
+
+/** 정원 소나무(다듬은 구름 모양 가지): 휘어진 줄기 + 납작한 솔잎 덩이 3~4단. */
+export function koreanPine(r, { h = 4.2, w = 4.0 } = {}) {
+  const pads = [[0.05, h * 0.92, w * 0.22, h * 0.09], [-w * 0.28, h * 0.68, w * 0.24, h * 0.09], [w * 0.3, h * 0.58, w * 0.22, h * 0.08], [-w * 0.05, h * 0.45, w * 0.3, h * 0.09]];
+  const trunk = (g, k = 1) => { g.lineCap = 'round'; g.lineWidth = w * 0.08 * k; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(w * 0.12, h * 0.3, -w * 0.15, h * 0.55, 0.05, h * 0.9); g.stroke();
+    g.lineWidth = w * 0.04 * k; for (const [x, y] of pads) { g.beginPath(); g.moveTo(x * 0.2, y - h * 0.08); g.lineTo(x, y); g.stroke(); } };
+  const draw = (g) => { g.strokeStyle = '#000'; trunk(g); for (const [x, y, rx, ry] of pads) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); } };
+  const pts = rough(P2.fromDrawing(draw, { w: w * 1.45, h: h * 1.2, name: 'korean pine' }), r);
+  const paint = (P) => {
+    P.gradient(C.pineB, C.pine, 0); P.felt(0.6);
+    P.layer((g) => { g.strokeStyle = C.bark; trunk(g, 1.05); }, '#7a4a34', { lip: 0.5, depth: 0.5 });
+    P.layer((g) => { for (const [x, y, rx, ry] of pads) { g.beginPath(); g.ellipse(x, y + ry * 0.15, rx * 0.95, ry * 0.85, 0, 0, 7); g.fill(); } }, C.pine, { lip: 0.6, depth: 0.5 });
+    P.marks('tick', { color: P2.shade(C.pine, 0.3), alpha: 0.55, size: 0.05, angle: 0.4, density: 0.8 });
+    P.innerShade(C.pineB, { alpha: 0.35, blurPx: 8 });
+  };
+  return [pts, paint];
+}
+/** 본관 앞 화강암 계단 한 단(디딤판 인쇄). */
+export const paintGranite = (P) => { P.gradient('#aeb0b2', '#c4c6c7', 0); P.felt(0.4); P.marks('dot', { color: '#8e9092', alpha: 0.4, size: 0.03, density: 0.6 }); P.innerShade('#5a5c60', { alpha: 0.2, blurPx: 6 }); };
+
+/** 옹벽(테라스 벽): 화강암 판석 줄눈 + 위 갓돌 + 아래 풀. gy(u) = 그 자리 땅 높이(카드 바닥 기준, 0..1 = 왼→오). */
+export function paintRetain({ gy = () => 0 } = {}) {
+  return (P) => {
+    const { box } = P, x0 = box.x0, W = box.w, top = box.y1;
+    P.gradient('#b9b2a6', '#cdc6ba', 0); P.felt(0.5);
+    P.draw((g) => { g.fillStyle = '#a69e91'; for (let y = top - 0.35; y > -1; y -= 0.32) { g.fillRect(x0 - 1, y, W + 2, 0.025); const off = (Math.round(y * 10) % 2) * 0.35; for (let x = x0 + off; x < x0 + W; x += 0.7) g.fillRect(x, y, 0.025, 0.32); } });
+    P.layer((g) => g.fillRect(x0 - 1, top - 0.16, W + 2, 1), '#e2ddd2', { lip: 0.7, depth: 0.5 });
+    P.layer((g) => { const n = 30; g.beginPath(); g.moveTo(x0 - 0.1, -1); for (let i = 0; i <= n; i++) { const u = i / n; g.lineTo(x0 + u * W, gy(u) + 0.12 + 0.06 * Math.sin(i * 1.7)); } g.lineTo(x0 + W + 0.1, -1); g.closePath(); g.fill(); }, '#8fb060', { lip: 0.5, depth: 0.3 });
+    P.innerShade('#3a3630', { alpha: 0.22, blurPx: 8 });
+  };
+}
