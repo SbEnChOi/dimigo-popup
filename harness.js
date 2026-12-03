@@ -659,6 +659,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     function walkStep(dt) {
       let ix = 0, iz = 0;
       for (const c of keys) { ix += KEYS[c][0]; iz += KEYS[c][1]; }
+      { const y = rad(view.yaw), c = Math.cos(y), s = Math.sin(y), kx = ix, kz = iz; ix = kx * c + kz * s; iz = -kx * s + kz * c; }   // [디미고] 방향키도 화면 기준(카메라를 돌려 둠)
       if (steering) [ix, iz] = steering;                       // steer(x, z): a scripted stick (a video along a route)
       const il = Math.hypot(ix, iz), wx = il ? ix / il : 0, wz = il ? iz / il : 0;
       if (il && !moved) { moved = true; if (focus && !focusAt) { focusFrom.copy(post.focus); focusBlend = 0; } }   // the lens eases from the overview's subject to him
