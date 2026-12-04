@@ -356,6 +356,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   const hinges = [], walk = new WalkField(walkOpts), spots = {}, lamps = [], glowers = [];
   if (walkArea) walk.block((x, z) => x < walkArea.x0 || x > walkArea.x1 || z < walkArea.z0 || z > walkArea.z1);   // she stays where the world is built
   const Z_NEAR = bounds.z1 - 13;     // the nearest z the fill reaches: the top of the flat stack (order runs from here)
+  const ORDER_SPAN = Math.max(5, (bounds.z1 - bounds.z0) / 23);   // 원래 5(깊이 ~116): 깊이 220이면 ~9.6
   const lean = P2.rng(7);            // its own stream: an edit in the scene never reshuffles the leans
   const turn = P2.rng(11);           // and the turns of pieces placed without a yaw
   let seedN = 1;
@@ -413,7 +414,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // higher, it rises first and folds down last. rest: nothing stands plumb.
     const h = hinge(card, { at: new THREE.Vector3(x, parent ? 0.01 : 0.02 + (z - bounds.z0) * 0.0006, z), yaw, open: 0, size,
       ...(self ? { flat: 0, rest: 0 } : { rest: level ? 0 : (lean() - 0.5) * 0.07 }) });
-    h.order = order ?? (Z_NEAR - z) / 5 + lean() * 0.4; h.swayAmp = sway; h.size = size; h.x = x; h.z = z; h.jit = lean() * 0.035; h.id = hinges.length;
+    h.order = order ?? (Z_NEAR - z) / ORDER_SPAN + lean() * 0.4; h.swayAmp = sway;   /* [디미고] ORDER_SPAN: 세계 깊이에 맞춰 펴짐 순서를 줄인다 */ h.size = size; h.x = x; h.z = z; h.jit = lean() * 0.035; h.id = hinges.length;
     h.sight = sight ?? !!node;   // constructions the lens looks past (not cards and crosses: trees, bushes, props)
     hinges.push(h); (parent || scene).add(h.group);
     if (solid) walk.solid(wx, wz, solid * scale, { base });
@@ -872,7 +873,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // capture hook: restart() folds everything flat and replays from t = 0, so step(0.8) is a true mid-rise frame;
     // step(sec) advances a fixed clock (stops the real-time loop) and renders
     window.__papercraft = { step(sec, fps = 60) { auto = false; for (let i = 0; i < Math.round(sec * fps); i++) step(1 / fps); render(); return time; }, restart,
-      resume() { last = performance.now(); auto = true; }, toggle: () => setOpen(!up), post, scene, camera, pieces: hinges.length, walk, view, target, heroPos,
+      resume() { last = performance.now(); auto = true; }, toggle: () => setOpen(!up), post, scene, camera, pieces: hinges.length, hinges, walk, view, target, heroPos,
       /** steer(x, z): walk him that way (a direction on the page, any length; null stops) through the same
        *  acceleration, turning and blockers as the keys: capture.py's route= clips steer him along waypoints. */
       steer: (x, z) => { steering = x == null || (!x && !z) ? null : [x / Math.hypot(x, z), z / Math.hypot(x, z)]; },

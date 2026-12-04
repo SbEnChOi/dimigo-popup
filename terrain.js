@@ -1,14 +1,16 @@
 // 지형: 실제 고도(SRTM 30 m, elev.js)를 부드럽게 이어 붙인 높이 + 길 단면은 평평하게 + 건물 터(pad)는 평평하게.
 // 장면 단위: 수평 1 = 5 m, 수직은 건물 층 높이와 같은 비율(1 m = V 단위)로 맞춰 "뒤로 갈수록 산처럼 높아지는" 캠퍼스.
 import { ELEV } from './elev.js';
-export const V = 0.42, E0 = 22;   // 해발 22 m(교문 앞 큰길) = 높이 0. 수평 1 unit = 5 m라 수직은 약 2배 강조(산비탈이 읽히게)
+// v3: 수평 1 unit = 2.5 m(네이버 지도 기준으로 캠퍼스를 2배로). 수직은 1 m = 0.6 unit(약 1.5배 강조: 산비탈이 읽히게)
+export const U = 2;                // elev.js 격자는 옛 단위(1 unit = 5 m)로 만들어져 있다: 좌표를 U로 나눠 찾는다
+export const V = 0.6, E0 = 22;     // 해발 22 m(교문 앞 큰길) = 높이 0
 export const lift = (m) => (m - E0) * V;
 
 const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
 /** 해발 고도(m): 6 단위(30 m) 격자를 Catmull-Rom으로 부드럽게. */
 export function elevAt(x, z) {
   const { x0, z0, step, nx, nz, e } = ELEV;
-  const fx = (x - x0) / step, fz = (z - z0) / step;
+  const fx = (x / U - x0) / step, fz = (z / U - z0) / step;
   const i = Math.max(0, Math.min(nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(nz - 2, Math.floor(fz)));
   const u = Math.max(0, Math.min(1, fx - i)), v = Math.max(0, Math.min(1, fz - j));
   const g = (a, b) => e[Math.max(0, Math.min(nz - 1, b)) * nx + Math.max(0, Math.min(nx - 1, a))];
@@ -19,7 +21,7 @@ export function elevAt(x, z) {
 // 뒷산 강조: 실제 고도 위에, 본관 뒤(카메라에서 멀어지는 쪽)로 갈수록 점점 더 높아지는 산자락을 더한다.
 // 사용자 요청 "뒤로 갈수록 점점 높아져야 해(산이라고 생각)". 카메라 방향(yaw 28도) 깊이 d가 10을 넘는 곳부터 제곱으로 오른다.
 const BACK = [Math.sin(28 * Math.PI / 180), Math.cos(28 * Math.PI / 180)];
-export const backRise = (x, z) => { const d = -(x * BACK[0] + z * BACK[1]) - 8; return d > 0 ? Math.min(22, 0.016 * d * d) : 0; };
+export const backRise = (x, z) => { const d = -(x * BACK[0] + z * BACK[1]) - 16; return d > 0 ? Math.min(31, 0.0057 * d * d) : 0; };
 export const natural = (x, z) => Math.max(0.03, (elevAt(x, z) - E0) * V + backRise(x, z));
 
 export const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };

@@ -16,7 +16,8 @@
 // FORMAT   16:9(1600x900 검토), 다른 비율은 harness가 맞춤.
 // GROUND   실제 고도로 휜 땅 판(같은 인쇄) + 길 단면·건물 터·운동장은 평평하게 깎음. 스킬의 "땅은 평평" 규칙보다 사용자
 //          사진(산비탈 캠퍼스, 오르막)이 우선: 사용자 요청.
-// LAYOUT   실제 배치(1 unit = 5 m), 수직 1 m = 0.42 unit(교문 0.4 → 운동장·아래 광장 4.7 → 본관 6.9), 본관 뒤는 실제 고도 + 산자락 강조
+// LAYOUT   v3: 네이버 지도와 대조해 실제 배치는 OSM 그대로, 축척을 2배로(1 unit = 2.5 m): 건물·간격·운동장이 사람·나무에 비해 실제 크기에 가깝게.
+//          수직 1 m = 0.6 unit(교문 0.7 → 운동장·아래 광장 6.7 → 본관 9.9), 본관 뒤는 실제 고도 + 산자락 강조
 //          (terrain.js backRise: 사용자 요청 "뒤로 갈수록 산처럼"), 땅은 해발 3 m마다 한 장씩 쌓은 종이 판.
 // MOTION   책장 펴짐: 가까운 카드부터(harness 기본). 나무·덤불은 바람에 살짝.
 // LIFE     흩날리는 벚꽃잎(비탈 위에 내려앉음), 새 떼, 걷다 멈추는 학생들, 까치·고양이.
@@ -39,11 +40,11 @@ const moods = { ...MOODS,
   spring: { key: '#ffeedd', ki: 3.1, dir: [-0.75, 0.9, 0.6], fill: '#d8cbe6', fi: 0.85, sky: '#fff4ec', skyG: '#a9b28c', si: 0.5, leak: '#8c6c88', glow: 0.25,
     post: { exposure: 0.84, tint: [1.02, 0.99, 1.0], saturation: 1.02, haze: '#e8d6dc', hazeStart: 30, hazeEnd: 95, hazeAmount: 0.35, vignette: 0.05, vignetteColor: '#5a4058', shadowTint: '#4a3048', greenDesat: 0.15 } },
 };
-const HERO_AT = [-11.0, 20.6];
+const HERO_AT = [-22.0, 38.9];
 const H = createHarness({ ground: C.ground, stock: '#f7f1e6', mood: 'spring', moods, play: true,
-  view: { pitch: 30, dist: 98, yaw: 45, target: [-6.0, 10.0, 0.0], fpStartYaw: 12 },   // fpStartYaw: 1인칭을 처음 켜면 교문에서 오르막(본관 쪽)을 본다 testView: { dist: 34, target: [1, 2, -2] },
-  bounds: { x0: -72, x1: 76, z0: -64, z1: 52 },
-  walkArea: { x0: -21, x1: 27, z0: -13, z1: 26 }, camBox: { x0: -8, x1: 6, z0: -2, z1: 12 }, subject: HERO_AT,
+  view: { pitch: 32, dist: 165, yaw: 45, target: [-4.0, 16.0, 4.0], fpStartYaw: 12 },   // fpStartYaw: 1인칭을 처음 켜면 교문에서 오르막(본관 쪽)을 본다 testView: { dist: 34, target: [1, 2, -2] },
+  bounds: { x0: -130, x1: 140, z0: -120, z1: 100 }, light: { shadowExtent: 90 },
+  walkArea: { x0: -44, x1: 56, z0: -28, z1: 52 }, camBox: { x0: -16, x1: 12, z0: -4, z1: 24 }, subject: HERO_AT,
   // 성능: 초점 흐림 탭 40 -> 24, 화면 접촉 그늘(SSAO) 끔, 샤픈 끔 (three-js.md 9장의 저사양 단계)
   lens: { taps: 24, ao: 0, sharpen: 0, focusBand: 0.42, maxBlur: 14 } });
 const { walk, flags } = H;
@@ -54,9 +55,9 @@ const segD = (x, z, pts) => { let d = Infinity; for (let i = 0; i < pts.length -
 const inPoly = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const HALF = { primary: 3.0, secondary: 2.6, tertiary: 2.0, residential: 1.3, living_street: 1.2, unclassified: 1.2 };
 const B = Object.fromEntries(SITE.buildings.map((b) => [b.name, b]));
-const FIELD = { x0: -9.6, x1: 6.3, z0: 6.9, z1: 15.9 };   // 운동장 = 체육관 지붕(체육관 OSM 윤곽에서 굽은 길 안쪽까지)
+const FIELD = { x0: -19.2, x1: 12.6, z0: 13.8, z1: 31.8 };   // 운동장 = 체육관 지붕(체육관 OSM 윤곽에서 굽은 길 안쪽까지)
 const INNER = SITE.inner.map((pts) => pts.slice());
-const ROADS = [...INNER.map((pts, i) => ({ pts, half: i === 0 ? 1.4 : 1.0, inner: true })), ...SITE.streets.map((s) => ({ pts: s.pts, half: HALF[s.kind] ?? 1.2, name: s.name, kind: s.kind }))];
+const ROADS = [...INNER.map((pts, i) => ({ pts, half: i === 0 ? 2.2 : 1.7, inner: true })), ...SITE.streets.map((s) => ({ pts: s.pts, half: HALF[s.kind] ?? 1.2, name: s.name, kind: s.kind }))];
 const roadDist = (x, z) => { let d = Infinity; for (const r of ROADS) d = Math.min(d, segD(x, z, r.pts) - r.half); return d; };
 const FOOT = [];   // 건물 발자국 다각형(걷기 막음·채움 피함)
 const inFoot = (x, z, m = 0) => FOOT.some((P) => inPoly(x, z, P) || (m > 0 && segD(x, z, [...P, P[0]]) < m));
@@ -73,59 +74,59 @@ const BLOSSOM_ROAD = INNER[0];
 
 // ---- 3. 지형: 실제 고도 + 길·건물 터·운동장은 평평 -------------------------------------------------------------
 // 본관 "ㄱ": 서쪽 날개(남북) + 북쪽 날개(동서)가 북서 모서리에서 만난다(OSM 윤곽). 그 안쪽 꺾인 자리에 원통 코어.
-const BW = 3.0;                                   // 날개 깊이(15 m)
-const MAIN = { corner: [-16.6, -6.3], wEnd: [-16.6, 5.3], nEnd: [-5.3, -6.3] };
-const MAIN_Y = lift(38.5), PLAZA_Y = natural(-6.5, 4.4), FIELD_Y = PLAZA_Y, NEW_Y = PLAZA_Y;   // 운동장 = 아래 광장 = 북쪽 길(사진 3: 길과 운동장이 같은 선상)   // 아래 광장 = 북쪽 길 높이(해발 ~33 m): 본관 계단 아래·신관 앞마당·농구장이 한 판
+const BW = 6.0;                                   // 날개 깊이(15 m)
+const MAIN = { corner: [-33.2, -12.6], wEnd: [-33.2, 10.6], nEnd: [-10.6, -12.6] };
+const MAIN_Y = lift(38.5), PLAZA_Y = natural(-13.0, 8.8), FIELD_Y = PLAZA_Y, NEW_Y = PLAZA_Y;   // 운동장 = 아래 광장 = 북쪽 길(사진 3: 길과 운동장이 같은 선상)   // 아래 광장 = 북쪽 길 높이(해발 ~33 m): 본관 계단 아래·신관 앞마당·농구장이 한 판
 // 아래 광장: 본관 계단 아래에서 북쪽 길까지, 신관 앞마당과 이어진 붉은 벽돌 광장(사진 2)
-const PLAZA = [[-8.7, -2.5], [-4.3, -2.5], [-4.3, 4.9], [-7.3, 4.9], [-11.6, 7.4], [-12.8, 6.2], [-12.8, 1.6]];  // 터 높이: 본관 해발 38.5 m, 운동장 31.8 m(북쪽 길·주차장과 같은 높이: 사진 3), 신관 34.2 m(앞마당, 뒤는 산에 묻힘)
+const PLAZA = [[-17.4, -5.0], [-8.6, -5.0], [-8.6, 9.8], [-14.6, 9.8], [-23.2, 14.8], [-25.6, 12.4], [-25.6, 3.2]];  // 터 높이: 본관 해발 38.5 m, 운동장 31.8 m(북쪽 길·주차장과 같은 높이: 사진 3), 신관 34.2 m(앞마당, 뒤는 산에 묻힘)
 // 본관 현관 계단: 원통 코어 앞(남동쪽)에서 광장으로 내려간다
-const CC = [MAIN.corner[0] + BW + 0.7, MAIN.corner[1] + BW + 0.7], CR = 2.2, DIR = [Math.SQRT1_2, Math.SQRT1_2];
-const EX = [CC[0] + DIR[0] * (CR + 0.15), CC[1] + DIR[1] * (CR + 0.15)], STEPS = 10, RUN = 0.42, S0 = [EX[0] + DIR[0] * 0.5, EX[1] + DIR[1] * 0.5];
-const LOW = [S0[0] + DIR[0] * STEPS * RUN, S0[1] + DIR[1] * STEPS * RUN], LOW_Y = PLAZA_Y, STAIR_W = 3.4;
+const CC = [MAIN.corner[0] + BW + 1.4, MAIN.corner[1] + BW + 1.4], CR = 4.4, DIR = [Math.SQRT1_2, Math.SQRT1_2];
+const EX = [CC[0] + DIR[0] * (CR + 0.15), CC[1] + DIR[1] * (CR + 0.15)], STEPS = 14, RUN = 0.6, S0 = [EX[0] + DIR[0] * 0.5, EX[1] + DIR[1] * 0.5];
+const LOW = [S0[0] + DIR[0] * STEPS * RUN, S0[1] + DIR[1] * STEPS * RUN], LOW_Y = PLAZA_Y, STAIR_W = 6.4;
 const stairT = (x, z) => ((x - S0[0]) * DIR[0] + (z - S0[1]) * DIR[1]) / (STEPS * RUN);
 const LAT = [-DIR[1], DIR[0]], SW2 = STAIR_W / 2 + 0.1;
 const STAIR_PAD = [[S0[0] + LAT[0] * SW2 - DIR[0] * 1.2, S0[1] + LAT[1] * SW2 - DIR[1] * 1.2], [S0[0] - LAT[0] * SW2 - DIR[0] * 1.2, S0[1] - LAT[1] * SW2 - DIR[1] * 1.2],
   [LOW[0] - LAT[0] * SW2 + DIR[0] * 0.9, LOW[1] - LAT[1] * SW2 + DIR[1] * 0.9], [LOW[0] + LAT[0] * SW2 + DIR[0] * 0.9, LOW[1] + LAT[1] * SW2 + DIR[1] * 0.9]];
 const nearStairs = (x, z, m = 0.4) => { const a = (x - S0[0]) * DIR[0] + (z - S0[1]) * DIR[1], l = (x - S0[0]) * LAT[0] + (z - S0[1]) * LAT[1]; return a > -1.6 && a < STEPS * RUN + 1.0 && Math.abs(l) < SW2 + m; };
 // 나무를 놓아도 되는 곳: 옹벽·계단 볼·체육관 벽·건물에서 r만큼 떨어진 곳(카드끼리 베지 않게)
-const treeOK = (x, z, r = 1.5) => !inField(x, z, 0.6 + r) && !(x > FIELD.x0 - 1.5 && x < FIELD.x1 + 1.5 && z > FIELD.z1 && z < FIELD.z1 + 6.5) &&   // 체육관 남쪽 벽 앞은 비워 둔다
+const treeOK = (x, z, r = 1.5) => !inField(x, z, 0.6 + r) && !(x > FIELD.x0 - 2 && x < FIELD.x1 + 2 && z > FIELD.z1 && z < FIELD.z1 + 11) &&   // 체육관 남쪽 벽 앞은 비워 둔다
   polyDist(x, z, MAIN_PAD) > r && polyDist(x, z, NEW_PAD) > r && polyDist(x, z, PLAZA) > r * 0.5 && !nearStairs(x, z, r) && !inFoot(x, z, r + 0.3) && !inCourt(x, z, r * 0.6);
 const stairY = (x, z) => MAIN_Y + (LOW_Y - MAIN_Y) * Math.max(0, Math.min(1, stairT(x, z)));
-const MAIN_PAD = [[-17.4, -7.1], [-4.4, -7.1], [-4.4, -2.5], [-8.7, -2.5], [-12.8, 1.6], [-12.8, 6.2], [-17.4, 6.2]];   // 현관 바로 앞에서 끊긴다: 그 아래로 계단
-const NEW_PAD = [[-4.3, -7.4], [1.3, -7.4], [1.3, 0.3], [8.1, 0.5], [8.1, 4.6], [-4.3, 4.6]];
-const STEP = 1.26;   // 땅 층 높이(해발 3 m): 길·터 밖의 땅은 겹쳐 쌓은 종이 판(건축 모형의 등고선 판)처럼 층을 이룬다
+const MAIN_PAD = [[-34.8, -14.2], [-8.8, -14.2], [-8.8, -5.0], [-17.4, -5.0], [-25.6, 3.2], [-25.6, 12.4], [-34.8, 12.4]];   // 현관 바로 앞에서 끊긴다: 그 아래로 계단
+const NEW_PAD = [[-8.6, -14.8], [2.6, -14.8], [2.6, 0.6], [16.2, 1.0], [16.2, 9.2], [-8.6, 9.2]];
+const STEP = 1.8;    // 땅 층 높이(해발 3 m): 길·터 밖의 땅은 겹쳐 쌓은 종이 판(건축 모형의 등고선 판)처럼 층을 이룬다
 // 캠퍼스 안은 매끈한 비탈(옹벽·계단이 단차를 맡는다), 캠퍼스 밖 산은 종이 판 층: 경계 3 단위에 걸쳐 섞는다
-const stepW = (x, z) => Math.max(0, Math.min(1, (polyDist(x, z, SITE.campus) + 0.5) / 3));
-const T = buildTerrain({ bounds: H.bounds, res: 0.5, step: STEP, stepW,
+const stepW = (x, z) => Math.max(0, Math.min(1, (polyDist(x, z, SITE.campus) + 1) / 5));
+const T = buildTerrain({ bounds: H.bounds, res: 0.75, step: STEP, stepW,
   roads: ROADS.map((r) => ({ pts: r.pts, half: r.half + 0.4 })),
   pads: [
     { poly: MAIN_PAD, y: MAIN_Y, margin: -0.45, fall: 0 },
-    { poly: PLAZA, y: PLAZA_Y, margin: 0, fall: 1.5 },
-    { poly: NEW_PAD, y: NEW_Y, margin: 0, fall: 1.2 },
+    { poly: PLAZA, y: PLAZA_Y, margin: 0, fall: 3 },
+    { poly: NEW_PAD, y: NEW_Y, margin: 0, fall: 2.4 },
     { poly: [[FIELD.x0, FIELD.z0], [FIELD.x1, FIELD.z0], [FIELD.x1, FIELD.z1], [FIELD.x0, FIELD.z1]], y: FIELD_Y, margin: -0.5, fall: 0 },
     // 운동장 북쪽(본관 쪽 길)은 운동장과 같은 높이로 이어진다: 사진 3, "길과 운동장은 같은 선상"
-    { poly: [[FIELD.x0 - 1.8, 4.0], [10.2, 4.0], [10.2, FIELD.z0], [FIELD.x0 - 1.8, FIELD.z0]], y: FIELD_Y, margin: 0, fall: 1.6 },   // 북쪽 길·주차장 = 운동장 높이
+    { poly: [[FIELD.x0 - 3.6, 8.0], [17.0, 8.0], [17.0, FIELD.z0], [FIELD.x0 - 3.6, FIELD.z0]], y: FIELD_Y, margin: 0, fall: 9 },   // 동쪽 끝은 9 단위에 걸쳐 농구장 쪽 길 높이로 오른다   // 북쪽 길·주차장 = 운동장 높이
     // 교문에서 올라오는 길: 운동장 서쪽을 따라 오르막, 북서 모서리에서 운동장 높이에 닿는다
-    { poly: [[-14.6, 12.6], [-11.0, 12.6], [-10.2, 8.0], [-6.0, 4.0], [-8.0, 3.2], [-13.2, 6.4]], y: (x, z) => { const t = Math.max(0, Math.min(1, (12.6 - z) / 6.0)), u = t * t * (3 - 2 * t); return natural(-12.8, 12.6) + (PLAZA_Y - natural(-12.8, 12.6)) * u; }, margin: 0, fall: 1.4 },
+    { poly: [[-29.2, 25.2], [-22.0, 25.2], [-20.4, 16.0], [-12.0, 8.0], [-16.0, 6.4], [-26.4, 12.8]], y: (x, z) => { const t = Math.max(0, Math.min(1, (25.2 - z) / 12.0)), u = t * t * (3 - 2 * t); return natural(-25.6, 25.2) + (PLAZA_Y - natural(-25.6, 25.2)) * u; }, margin: 0, fall: 2.8 },
     { poly: rectPts(B['학봉관'], 0.6), y: natural(...B['학봉관'].c), margin: -0.5, fall: 0 },
-    { poly: rectPts(B['우정학사'], 0.4), y: natural(...B['우정학사'].c), margin: 0, fall: 1.5 },
-    { poly: rectPts(B['스마트팜'], 0.4), y: natural(...B['스마트팜'].c), margin: 0, fall: 1.5 },
-    ...SITE.courts.filter((c) => !inPoly(c.c[0], c.c[1], PLAZA)).map((c) => ({ poly: rectPts(c, 0.4), y: natural(c.c[0], c.c[1]), margin: 0, fall: 1.2 })),
+    { poly: rectPts(B['우정학사'], 0.8), y: natural(...B['우정학사'].c), margin: 0, fall: 3 },
+    { poly: rectPts(B['스마트팜'], 0.8), y: natural(...B['스마트팜'].c), margin: 0, fall: 3 },
+    ...SITE.courts.filter((c) => !inPoly(c.c[0], c.c[1], PLAZA)).map((c) => ({ poly: rectPts(c, 0.8), y: natural(c.c[0], c.c[1]), margin: 0, fall: 2.4 })),
     // 운동장 동쪽: 산 쪽이라 흙에 묻힌다(잔디 둑이 운동장 높이에서 동쪽으로 내려간다)
-    { poly: [[FIELD.x1, FIELD.z0], [FIELD.x1 + 1.2, FIELD.z0], [FIELD.x1 + 1.2, FIELD.z1 - 2.5], [FIELD.x1, FIELD.z1 - 2.5]], y: FIELD_Y, margin: 0, fall: 3.5 },
+    { poly: [[FIELD.x1, FIELD.z0], [FIELD.x1 + 2.4, FIELD.z0], [FIELD.x1 + 2.4, FIELD.z1 - 5], [FIELD.x1, FIELD.z1 - 5]], y: FIELD_Y, margin: 0, fall: 7 },
     { poly: STAIR_PAD, y: stairY, margin: -0.35, fall: 0 },   // 마지막: 계단 경사가 광장·본관 터보다 우선
   ] });
 const gy = (x, z) => T.at(x, z);
 
-H.printGround(({ g, ppu, X, Z, rnd, washes, torn, bandOf, line, drifts }) => {
+const SHEET = H.printGround(({ g, ppu, X, Z, rnd, washes, torn, bandOf, line, drifts }) => {
   washes(['#bccb86', '#d3d9a4', '#c3cf8e', '#dcd8a8']);
   for (const pts of Object.values(SITE.parks)) torn(pts, P2.rgba('#a9c272', 0.85));
   for (const b of SITE.neighbours) torn(rectPts(b, 0.9), P2.rgba(C.paveB, 0.9));
   torn(SITE.campus, P2.rgba('#b2c67a', 0.95));
   line([...SITE.campus, SITE.campus[0]], 0.28, P2.rgba('#8a7a62', 0.8));
   // 층 색: 종이 판 한 장마다 조금씩 다른 초록(위로 갈수록 짙고 서늘하게). 판 가장자리(오린 면): 흙빛 그늘 띠 + 위 모서리 흰 오린 선
-  { const b = H.bounds, st = 0.5, LAY = ['#c3cf8e', '#b6c684', '#a8bc79', '#9ab26f', '#8ca866', '#7f9d5d', '#739356', '#688a4f', '#5f8249', '#577a44', '#507240', '#4a6b3c'];
-    for (let z = b.z0; z < b.z1; z += st) for (let x = b.x0; x < b.x1; x += st) { const cx = x + st / 2, cz = z + st / 2; if (T.built(cx, cz) > 0.5 || stepW(cx, cz) < 0.5) continue;
+  { const b = H.bounds, st = 0.9, LAY = ['#c3cf8e', '#b6c684', '#a8bc79', '#9ab26f', '#8ca866', '#7f9d5d', '#739356', '#688a4f', '#5f8249', '#577a44', '#507240', '#4a6b3c'];
+    for (let z = b.z0; z < b.z1; z += st) for (let x = b.x0; x < b.x1; x += st) { const cx = x + st / 2, cz = z + st / 2; if (stepW(cx, cz) < 0.5 || T.built(cx, cz) > 0.5) continue;
       const L = Math.floor(T.smooth(cx, cz) / STEP + 0.09); if (L < 1) continue;
       g.fillStyle = P2.rgba(LAY[Math.min(LAY.length - 1, L)], 0.8); g.fillRect(X(x), Z(z), st * ppu + 1, st * ppu + 1); }
     // 판 가장자리 = 매끈한 높이의 등고선 (L + 0.91) * STEP(오르막이 시작) ~ (L + 1) * STEP(윗판): 행진 사각형으로 선을 뽑는다
@@ -136,17 +137,17 @@ H.printGround(({ g, ppu, X, Z, rnd, washes, torn, bandOf, line, drifts }) => {
         if (P.length >= 2 && T.built((P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2) < 0.3 && stepW((P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2) > 0.6) seg.push(P); }
       return seg; };
     g.lineCap = 'round';
-    for (let L = 1; L * STEP < 30; L++) {
+    for (let L = 1; L * STEP < 70; L++) {
       const lo = iso((L - 0.12) * STEP), hi = iso((L - 0.02) * STEP);
       g.strokeStyle = 'rgba(92,84,58,0.55)'; g.lineWidth = 0.32 * ppu; g.beginPath(); for (const [p0, p1] of lo) { g.moveTo(X(p0[0]), Z(p0[1])); g.lineTo(X(p1[0]), Z(p1[1])); } g.stroke();
       g.strokeStyle = 'rgba(252,247,232,0.9)'; g.lineWidth = 0.07 * ppu; g.beginPath(); for (const [p0, p1] of hi) { g.moveTo(X(p0[0]), Z(p0[1])); g.lineTo(X(p1[0]), Z(p1[1])); } g.stroke();
     } }
   // 뒷산: 캠퍼스 밖 높은 땅은 짙은 숲색 얼룩
-  for (let i = 0; i < 900; i++) { const x = -72 + rnd() * 148, z = -64 + rnd() * 116, h = natural(x, z); if (h < 5 || inCampus(x, z)) continue; const r = 1.2 + rnd() * 2.4;
+  for (let i = 0; i < 2400; i++) { const x = H.bounds.x0 + rnd() * (H.bounds.x1 - H.bounds.x0), z = H.bounds.z0 + rnd() * (H.bounds.z1 - H.bounds.z0), h = natural(x, z); if (h < 8 || inCampus(x, z)) continue; const r = 2.4 + rnd() * 4.8;
     const gr = g.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), r * ppu); gr.addColorStop(0, P2.rgba(rnd() < 0.5 ? '#5f8a4a' : '#6f9656', 0.55)); gr.addColorStop(1, P2.rgba('#6f9656', 0)); g.fillStyle = gr; g.fillRect(X(x - r), Z(z - r), 2 * r * ppu, 2 * r * ppu); }
   // 건물 터: 본관 앞 붉은 벽돌 광장(둥근 무늬), 신관 앞 보도
   torn(MAIN_PAD, P2.rgba('#c98a72', 0.92)); torn(PLAZA, P2.rgba('#c4907a', 0.92)); torn(NEW_PAD, P2.rgba(C.pave, 0.95));
-  { const cx = -10.2, cz = 1.0; for (let k = 4; k >= 1; k--) { g.strokeStyle = P2.rgba(k % 2 ? '#b4574a' : '#e6cdb8', 0.85); g.lineWidth = 0.18 * ppu; g.beginPath(); g.arc(X(cx), Z(cz), k * 0.55 * ppu, 0, 7); g.stroke(); } }
+  { const cx = -20.4, cz = 2.0; for (let k = 4; k >= 1; k--) { g.strokeStyle = P2.rgba(k % 2 ? '#b4574a' : '#e6cdb8', 0.85); g.lineWidth = 0.3 * ppu; g.beginPath(); g.arc(X(cx), Z(cz), k * 1.1 * ppu, 0, 7); g.stroke(); } }
   for (const b of SITE.buildings) if (b.kind === 'dorm' || b.kind === 'greenhouse') torn(rectPts(b, 1.1), P2.rgba(C.pave, 0.95));
   const road = (r) => {
     const pts = densify(r.pts);
@@ -158,30 +159,30 @@ H.printGround(({ g, ppu, X, Z, rnd, washes, torn, bandOf, line, drifts }) => {
   for (const r of ROADS.filter((r) => !r.inner)) road(r);
   for (const r of ROADS.filter((r) => r.inner)) road(r);
   for (const p of SITE.parking) { torn(p, C.asphalt); const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    for (let x = x0 + 0.6; x < x1 - 0.3; x += 0.6) line([[x, z0 + 0.15], [x, z0 + (z1 - z0) * 0.45]], 0.06, P2.rgba(C.line, 0.85)); }
+    for (let x = x0 + 1.0; x < x1 - 0.5; x += 1.0) line([[x, z0 + 0.2], [x, z0 + (z1 - z0) * 0.45]], 0.08, P2.rgba(C.line, 0.85)); }
   for (const c of SITE.courts) { torn(rectPts(c, 0.3), c.c[0] > 0 ? '#3db5aa' : C.court); const q = rectPts(c, -0.15); line([...q, q[0]], 0.07, C.line);
     const m0 = [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], m1 = [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2]; line([m0, m1], 0.06, C.line); }
   // 운동장(인조잔디): 줄무늬 + 흰 선 + 센터서클 + 페널티 박스
   { const { x0, x1, z0, z1 } = FIELD; torn([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], '#5c9a3e');
     for (let k = 0; k < 10; k++) { const a = x0 + (x1 - x0) * k / 10; if (k % 2) { g.fillStyle = P2.rgba('#4e8a34', 0.8); g.fillRect(X(a), Z(z0), (x1 - x0) / 10 * ppu, (z1 - z0) * ppu); } }
-    const i = 1.0, q = [[x0 + i, z0 + i], [x1 - i, z0 + i], [x1 - i, z1 - i], [x0 + i, z1 - i]]; line([...q, q[0]], 0.09, '#f6f4ec');
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; line([[mx, z0 + i], [mx, z1 - i]], 0.08, '#f6f4ec');
-    g.strokeStyle = '#f6f4ec'; g.lineWidth = 0.08 * ppu; g.beginPath(); g.arc(X(mx), Z(mz), 1.5 * ppu, 0, 7); g.stroke();
-    for (const s of [-1, 1]) { const ex = s < 0 ? x0 + i : x1 - i, bx = ex - s * 2.6; line([[ex, mz - 2.6], [bx, mz - 2.6], [bx, mz + 2.6], [ex, mz + 2.6]], 0.08, '#f6f4ec'); } }
+    const i = 1.4, q = [[x0 + i, z0 + i], [x1 - i, z0 + i], [x1 - i, z1 - i], [x0 + i, z1 - i]]; line([...q, q[0]], 0.14, '#f6f4ec');
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; line([[mx, z0 + i], [mx, z1 - i]], 0.12, '#f6f4ec');
+    g.strokeStyle = '#f6f4ec'; g.lineWidth = 0.12 * ppu; g.beginPath(); g.arc(X(mx), Z(mz), 3.0 * ppu, 0, 7); g.stroke();
+    for (const s of [-1, 1]) { const ex = s < 0 ? x0 + i : x1 - i, bx = ex - s * 5.2; line([[ex, mz - 5.2], [bx, mz - 5.2], [bx, mz + 5.2], [ex, mz + 5.2]], 0.12, '#f6f4ec'); } }
   // 벚나무 밑 떨어진 꽃잎
-  for (let i = 0; i < 2600; i++) { const t = rnd(), seg = Math.min(BLOSSOM_ROAD.length - 2, Math.floor(t * (BLOSSOM_ROAD.length - 1))), f = t * (BLOSSOM_ROAD.length - 1) - seg;
-    const [ax, az] = BLOSSOM_ROAD[seg], [bx, bz] = BLOSSOM_ROAD[seg + 1], x = ax + (bx - ax) * f + (rnd() - 0.5) * 6, z = az + (bz - az) * f + (rnd() - 0.5) * 6;
-    if (inField(x, z, 0.1) || inPoly(x, z, STAIR_PAD) || Math.hypot(x - LOW[0], z - LOW[1]) < 3.0) continue;
+  for (let i = 0; i < 5200; i++) { const t = rnd(), seg = Math.min(BLOSSOM_ROAD.length - 2, Math.floor(t * (BLOSSOM_ROAD.length - 1))), f = t * (BLOSSOM_ROAD.length - 1) - seg;
+    const [ax, az] = BLOSSOM_ROAD[seg], [bx, bz] = BLOSSOM_ROAD[seg + 1], x = ax + (bx - ax) * f + (rnd() - 0.5) * 10, z = az + (bz - az) * f + (rnd() - 0.5) * 10;
+    if (inField(x, z, 0.1) || inPoly(x, z, STAIR_PAD) || Math.hypot(x - LOW[0], z - LOW[1]) < 5.0) continue;
     g.fillStyle = rnd() < 0.6 ? P2.rgba(C.blossom, 0.9) : P2.rgba(C.blossomW, 0.9); g.beginPath(); g.ellipse(X(x), Z(z), 0.09 * ppu, 0.06 * ppu, rnd() * 3, 0, 7); g.fill(); }
   // 둑: 캠퍼스 안 가파른 땅(터 가장자리, 길 옆 깎은 비탈)은 풀 둑 색으로 — 위에서 찍은 무늬가 비탈에 늘어나 하얗게 번지지 않게
-  { const b = H.bounds, st = 0.5;
+  { const b = H.bounds, st = 0.9;
     for (let z = b.z0; z < b.z1; z += st) for (let x = b.x0; x < b.x1; x += st) { const cx = x + st / 2, cz = z + st / 2, k = T.steep(cx, cz);
       if (k < 0.45 || stepW(cx, cz) > 0.5 || inField(cx, cz, -0.6) || roadDist(cx, cz) < -0.2) continue;
       g.fillStyle = P2.rgba(k > 1.2 ? '#7f9658' : '#93a964', Math.min(0.95, (k - 0.45) * 1.6)); g.fillRect(X(x), Z(z), st * ppu + 1, st * ppu + 1); } }
   drifts((x, y) => { if (rnd() < 0.7) { g.strokeStyle = P2.rgba(rnd() < 0.5 ? '#9fb46a' : '#d9e2a8', 0.7); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + 1.5, y - 3); g.stroke(); }
     else { g.fillStyle = rnd() < 0.7 ? '#f2d24a' : '#ffffff'; g.beginPath(); g.arc(x, y, 1.4, 0, 7); g.fill(); } });
-}, { ppu: 26 });
-{ const sheet = H.scene.children.find((o) => o.isMesh && o.geometry?.type === 'PlaneGeometry' && o.material?.map && o.geometry.parameters.width < 400); drapeSheet(H.THREE, sheet, T); }
+}, { ppu: 15 });
+drapeSheet(H.THREE, SHEET, T);
 
 // 비탈 위 놓기: harness의 popup은 땅(y=0)에 경첩을 둔다. 놓은 뒤 경첩 묶음을 그 자리 땅 높이로 올린다.
 const popup = (pts, paint, o = {}) => { const { y, ...rest } = o; const h = H.popup(pts, paint, { res: RES, ...rest }); if (!o.parent) h.group.position.y += (y ?? gy(o.x ?? 0, o.z ?? 0)); return h; };
@@ -190,10 +191,10 @@ walk.add({ heightAt: (x, z) => gy(x, z) });
 walk.block((x, z) => T.steep(x, z) > 0.75);
 
 // ---- 4. 건물 -------------------------------------------------------------------------------------------------------
-const F = 0.85, BASE = 0.35;                       // 층 높이·받침(장면 단위)
-const hOf = (floors) => BASE + floors * F + 0.35;
+const F = 1.35, BASE = 0.5;                        // 층 높이·받침(장면 단위): 1 unit = 2.5 m라 한 층 약 3.4 m
+const hOf = (floors) => BASE + floors * F + 0.5;
 /** prismFold를 지도 좌표 그대로 놓는다: fp[0]→fp[1]이 정면(카메라 쪽 면), 나머지는 그 뒤. */
-function prism(fp, { h, y, paints, roof = 'flat', roofH = 1, res = 1.6, name = '' }) {
+function prism(fp, { h, y, paints, roof = 'flat', roofH = 1, res = 0.9, name = '' }) {
   const [a, b] = fp, node = prismFold(fp, { h, roof, roofH, paper: H.paper, seed: 31 + FOOT.length * 13, paints, print: H.cardOpts(a[0], a[1], 1, null, res) });
   const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);   // 로컬 x(정면) → 세계 a→b
   const hd = popup(null, null, { node, height: h, x: mx, z: mz, yaw, y, level: true });
@@ -215,17 +216,17 @@ function mainHall() {
     { h, y, paints: { wall: [glassWall, endWall, glassWall, endWall], roof }, name: '본관 북쪽 날개' });
   // 원통 코어: 두 날개 안쪽 모서리에 걸친 원기둥, 날개보다 한 층 높다. 첫 변이 카메라(남동) 쪽
   const drum = K.paintDrum({ floors, F, base: BASE }), cc = CC, R = CR, dir = DIR, ex = EX[0], ez = EX[1], s0 = S0, low = LOW;
-  prism(circle(cc[0], cc[1], R, 14, Math.PI / 4), { h: h + 0.85, y, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(13).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
+  prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
   // 현관: 코어 앞(남동쪽), 금빛 기둥 + 청동 차양
-  popup(...K.entrance(), { x: ex, z: ez, yaw: Math.PI * 0.25, y, scale: 1.1 });
+  popup(...K.entrance(), { x: ex, z: ez, yaw: Math.PI * 0.25, y, scale: 1.9 });
   // 화강암 계단: 현관에서 남동쪽 광장으로 내려가는 디딤판 카드(땅은 같은 기울기의 경사로라 걷기도 된다)
   for (let k = 0; k < STEPS; k++) {
     const sx = s0[0] + dir[0] * RUN * (k + 0.5), sz = s0[1] + dir[1] * RUN * (k + 0.5), sy = MAIN_Y + (LOW_Y - MAIN_Y) * (k + 0.5) / STEPS;
-    const card = makeCard(P2.shape.rect(STAIR_W, RUN + 0.1).map(([px, pz]) => [px, pz - (RUN + 0.1) / 2]), { paint: K.paintGranite, paper: H.paper, thickness: 0.12, edgeWidth: 0.05, pxPerUnit: 40, seed: 700 + k, folds: [] });
+    const card = makeCard(P2.shape.rect(STAIR_W, RUN + 0.1).map(([px, pz]) => [px, pz - (RUN + 0.1) / 2]), { paint: K.paintGranite, paper: H.paper, thickness: 0.12, edgeWidth: 0.05, pxPerUnit: 26, seed: 700 + k, folds: [] });
     card.rotation.x = -Math.PI / 2; const grp = new H.THREE.Group(); grp.add(card); grp.position.set(sx, sy + 0.08, sz); grp.rotation.y = Math.PI * 0.25; H.scene.add(grp);
     // 챌면(세운 판): 디딤판 앞 끝에서 아래 땅까지 — 1인칭으로 가까이 볼 때 계단 사이로 땅이 비치지 않게
     const rh = Math.max(0.2, sy + 0.08 - gy(sx + dir[0] * (RUN / 2 + 0.05), sz + dir[1] * (RUN / 2 + 0.05)) + 0.06);
-    const riser = makeCard(P2.shape.rect(STAIR_W, rh), { paint: K.paintGranite, paper: H.paper, thickness: 0.06, edgeWidth: 0.04, pxPerUnit: 30, seed: 730 + k, folds: [] });
+    const riser = makeCard(P2.shape.rect(STAIR_W, rh), { paint: K.paintGranite, paper: H.paper, thickness: 0.06, edgeWidth: 0.04, pxPerUnit: 22, seed: 730 + k, folds: [] });
     riser.position.set(0, -rh, 0); const rg = new H.THREE.Group(); rg.add(riser);
     rg.position.set(sx + dir[0] * (RUN / 2 + 0.04), sy + 0.08, sz + dir[1] * (RUN / 2 + 0.04)); rg.rotation.y = Math.PI * 0.25; H.scene.add(rg);
   }
@@ -241,9 +242,9 @@ function mainHall() {
   // 계단 양옆: 다듬은 소나무와 홍단풍
   rnd = P2.rng(88);
   for (const s of [-1, 1]) {
-    const ox = s0[0] + dir[0] * 2.2 + LAT[0] * s * 2.9, oz = s0[1] + dir[1] * 2.2 + LAT[1] * s * 2.9;
+    const ox = s0[0] + dir[0] * 3.0 + LAT[0] * s * 5.2, oz = s0[1] + dir[1] * 3.0 + LAT[1] * s * 5.2;
     if (treeOK(ox, oz, 1.0)) { popup(...K.pine(rnd, { h: 3.4, w: 2.2 }), { x: ox, z: oz, cross: true, sway: 0.2 }); mark(ox, oz, 1.6); }
-    const mx2 = s0[0] + dir[0] * 3.9 + LAT[0] * s * 3.0, mz2 = s0[1] + dir[1] * 3.9 + LAT[1] * s * 3.0;
+    const mx2 = s0[0] + dir[0] * 6.5 + LAT[0] * s * 5.4, mz2 = s0[1] + dir[1] * 6.5 + LAT[1] * s * 5.4;
     if (treeOK(mx2, mz2, 1.0)) { popup(...K.maple(rnd, { h: 3.0, w: 2.6 }), { x: mx2, z: mz2, cross: true, scale: 0.85, sway: 0.25 }); mark(mx2, mz2, 1.4); }
   }
   H.spots.main = [ex, ez];
@@ -253,9 +254,9 @@ function mainHall() {
 /** 신관(정보기술문화센터): 모래색 띠창 4층 긴 동 + 동쪽 끝 원통 + 뒤 6층 높은 동(흰 위층, 짙은 회색 모임지붕). */
 function newHall() {
   const y = NEW_Y - 0.02, rib = (o = {}) => K.paintRibbon({ floors: 4, F, base: BASE, ...o });
-  prism([[-4.05, 4.35], [5.8, 4.2], [5.8, 0.75], [-4.05, 0.8]], { h: hOf(4), y, paints: { wall: [rib({ sign: '정보기술문화센터' }), rib(), rib(), rib()], roof: K.paintFlatRoof('#e4e0d8') }, name: '신관 앞 동' });
-  prism(circle(6.0, 2.45, 1.75, 12, Math.PI / 4), { h: hOf(4) - 0.1, y, paints: { wall: rib(), roof: K.paintFlatRoof('#f2efe8') }, name: '신관 원통' });
-  prism([[-3.9, 0.55], [0.95, 0.5], [0.95, -6.9], [-3.8, -7.05]], { h: hOf(6), y, roof: 'pyramid', roofH: 1.6, paints: { wall: K.paintRibbon({ floors: 6, F, base: BASE, upperWhite: 2 }), roof: K.paintSlate }, name: '신관 뒤 동' });
+  prism([[-8.1, 8.7], [11.6, 8.4], [11.6, 1.5], [-8.1, 1.6]], { h: hOf(4), y, paints: { wall: [rib({ sign: '정보기술문화센터' }), rib(), rib(), rib()], roof: K.paintFlatRoof('#e4e0d8') }, name: '신관 앞 동' });
+  prism(circle(12.0, 4.9, 3.5, 14, Math.PI / 4), { h: hOf(4) - 0.15, y, paints: { wall: rib(), roof: K.paintFlatRoof('#f2efe8') }, name: '신관 원통' });
+  prism([[-7.8, 1.1], [1.9, 1.0], [1.9, -13.8], [-7.6, -14.1]], { h: hOf(6), y, roof: 'pyramid', roofH: 3.0, paints: { wall: K.paintRibbon({ floors: 6, F, base: BASE, upperWhite: 2 }), roof: K.paintSlate }, name: '신관 뒤 동' });
 }
 
 /** 체육관: 운동장(옆 길과 같은 높이) 밑 반지하. 땅이 운동장보다 낮은 변(남·서·동)에서만 석재 벽이 드러난다. */
@@ -272,7 +273,7 @@ function gymField() {
     const hd = popup(null, null, { node: card, height: top - base, x: (ax + bx) / 2, z: (az + bz) / 2, yaw, level: true, y: base, sight: false }); hd.group.name = 'gym wall';
     walk.wall(ax, az, bx, bz, { r: 0.3 });   // 1인칭으로 벽에 코를 박지 않게: 벽 카드도 걷기를 막는다
     if (portalAt != null) {
-      const pw = 2.6, t = portalAt, px = ax + (bx - ax) * t + nx * 0.14, pz = az + (bz - az) * t + nz * 0.14, py = lows[Math.round(t * n)] - 0.05, ph = Math.min(top - py - 0.15, 2.2);
+      const pw = 4.2, t = portalAt, px = ax + (bx - ax) * t + nx * 0.14, pz = az + (bz - az) * t + nz * 0.14, py = lows[Math.round(t * n)] - 0.05, ph = Math.min(top - py - 0.15, 3.4);
       if (ph > 0.8) { const pc = makeCard(P2.shape.rect(pw, ph), { paint: K.paintGymFace({ portal: true }), paper: H.paper, thickness: 0.1, edgeWidth: 0.06, pxPerUnit: 40, seed: 650 + seed, folds: ['bottom'] });
         popup(null, null, { node: pc, height: ph, x: px, z: pz, yaw, level: true, y: py }); }
     }
@@ -290,30 +291,30 @@ function gymField() {
     const L = Math.hypot(bx - ax, bz - az), [pts, paint, holes] = K.ballFence(L, h), ux = (bx - ax) / L, uz = (bz - az) / L;
     const card = makeCard(pts, { paint, paper: H.paper, thickness: 0.05, edgeWidth: 0.03, pxPerUnit: 30, seed: 680, folds: ['bottom'], holes, back: 'mirror' });
     popup(null, null, { node: card, height: h, x: (ax + bx) / 2, z: (az + bz) / 2, yaw: Math.atan2(uz, -ux), level: true, y: Y + 0.1, sight: false }); walk.wall(ax, az, bx, bz, { r: 0.25 }); };
-  fence(x1, z1, x0, z1, 1.6); fence(x1, z0, x1, z1, 1.6); fence(x0, z1, x0, z0, 1.4);
-  fence(x0, z0, x0 + (x1 - x0) * 0.42, z0, 1.4); fence(x0 + (x1 - x0) * 0.58, z0, x1, z0, 1.4);
+  fence(x1, z1, x0, z1, 2.6); fence(x1, z0, x1, z1, 2.6); fence(x0, z1, x0, z0, 2.2);
+  fence(x0, z0, x0 + (x1 - x0) * 0.44, z0, 2.0); fence(x0 + (x1 - x0) * 0.56, z0, x1, z0, 2.0);
   // 북쪽 관람석(낮은 계단 스탠드, 파랑·분홍 좌석)
-  { const L = (x1 - x0) * 0.38, card = makeCard([[-L / 2, 0], [L / 2, 0], [L / 2, 0.75], [-L / 2, 0.75]], { paint: K.paintBleacher, paper: H.paper, thickness: 0.1, edgeWidth: 0.05, pxPerUnit: 40, seed: 690, folds: ['bottom'] });
-    popup(null, null, { node: card, height: 0.75, x: x0 + (x1 - x0) * 0.2, z: z0 - 0.6, yaw: 0, level: true }); }
-  for (const s of [-1, 1]) popup(...K.goal(), { x: s < 0 ? x0 + 1.5 : x1 - 1.5, z: (z0 + z1) / 2, yaw: s * Math.PI / 2, scale: 0.85, y: Y + 0.02 });
+  { const L = (x1 - x0) * 0.38, card = makeCard([[-L / 2, 0], [L / 2, 0], [L / 2, 1.3], [-L / 2, 1.3]], { paint: K.paintBleacher, paper: H.paper, thickness: 0.1, edgeWidth: 0.05, pxPerUnit: 40, seed: 690, folds: ['bottom'] });
+    popup(null, null, { node: card, height: 1.3, x: x0 + (x1 - x0) * 0.2, z: z0 - 1.0, yaw: 0, level: true }); }
+  for (const s of [-1, 1]) popup(...K.goal(), { x: s < 0 ? x0 + 2.4 : x1 - 2.4, z: (z0 + z1) / 2, yaw: s * Math.PI / 2, scale: 1.3, y: Y + 0.02 });
   H.spots.field = [(x0 + x1) / 2, (z0 + z1) / 2];
 }
 
 /** 학봉관(기숙사, 5층): 모래색 벽돌 + 갈색 벽돌 테두리, 가운데 돌출 계단탑, 갈색 모임지붕. 정면 = 동쪽 긴 면. */
 function hakbong() {
-  const floors = 5, wallH = BASE + floors * F + 0.35, y = gy(-16.4, 12.2) - 0.02;
+  const floors = 5, wallH = BASE + floors * F + 0.5, y = gy(-32.8, 24.4) - 0.02;
   const front = K.paintHakbong({ floors, F, base: BASE }), side = K.paintHakbong({ floors, F, base: BASE, gable: true });
-  prism([[-14.9, 17.31], [-14.91, 7.11], [-17.96, 7.09], [-17.91, 17.3]], { h: wallH, y, roof: 'pyramid', roofH: 1.4, paints: { wall: [front, side, front, side], roof: K.paintHipRoof }, name: '학봉관', res: 1.4 });
+  prism([[-29.8, 34.6], [-29.8, 14.2], [-35.9, 14.2], [-35.9, 34.6]], { h: wallH, y, roof: 'pyramid', roofH: 2.6, paints: { wall: [front, side, front, side], roof: K.paintHipRoof }, name: '학봉관', res: 1.4 });
 }
 function boxBuilding(b, { floors, front, gable, roof, roofH = 0.3, wallH = null, res = 1.4 }) {
-  const wh = wallH ?? hOf(floors), node = boxFold({ w: b.w, d: b.d, wallH: wh, roofH, overhang: 0.15, paper: H.paper, seed: 11 + FOOT.length * 7, print: H.cardOpts(b.hinge[0], b.hinge[1], 1, null, res), paints: { front, gable, roof } });
+  const wh = wallH ?? hOf(floors), node = boxFold({ w: b.w, d: b.d, wallH: wh, roofH, overhang: 0.15, paper: H.paper, seed: 11 + FOOT.length * 7, print: H.cardOpts(b.hinge[0], b.hinge[1], 1, null, res * 0.6), paints: { front, gable, roof } });
   const h = popup(null, null, { node, height: wh + roofH, x: b.hinge[0], z: b.hinge[1], yaw: b.yaw, y: gy(b.c[0], b.c[1]) - 0.02, level: true });
   h.group.name = b.name; FOOT.push(rectPts(b, 0)); return h;
 }
 const VILLA = ['#e6d7c0', '#c98a6a', '#e9e2d4', '#d9b48c', '#bfc7c9', '#e4c9b0'];
 function villa(b, i) {
-  const floors = Math.min(5, Math.max(2, b.floors)), wallH = 0.4 + floors * 0.8 + 0.2, wall = VILLA[i % VILLA.length], paint = K.paintVilla({ floors, wall, r0: i });
-  const node = boxFold({ w: b.w, d: b.d, wallH, roofH: i % 3 === 0 ? 0.9 : 0.25, overhang: 0.12, paper: H.paper, seed: 900 + i, print: H.cardOpts(b.hinge[0], b.hinge[1], 1, null, 0.55),
+  const floors = Math.min(5, Math.max(2, b.floors)), wallH = 0.6 + floors * 1.3 + 0.3, wall = VILLA[i % VILLA.length], paint = K.paintVilla({ floors, wall, r0: i });
+  const node = boxFold({ w: b.w, d: b.d, wallH, roofH: i % 3 === 0 ? 1.6 : 0.35, overhang: 0.2, paper: H.paper, seed: 900 + i, print: H.cardOpts(b.hinge[0], b.hinge[1], 1, null, 0.35),
     paints: { front: paint, gable: paint, roof: K.paintRoof({ color: i % 3 === 0 ? '#b5644a' : '#9ab0a0', edge: P2.shade(wall, -0.3) }) } });
   popup(null, null, { node, height: wallH, x: b.hinge[0], z: b.hinge[1], yaw: b.yaw, y: Math.min(...rectPts(b, 0).map(([x, z]) => gy(x, z))) - 0.05, level: true });
   FOOT.push(rectPts(b, 0));
@@ -323,14 +324,14 @@ function retaining(poly, yTop, { gaps = [], out = 0.05, skip = null } = {}) {
   for (let i = 0; i < poly.length; i++) {
     const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
     let nx = uz, nz = -ux; const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (inPoly(mx + nx * 0.3, mz + nz * 0.3, poly)) { nx = -nx; nz = -nz; }
-    const nSeg = Math.max(1, Math.round(L / 2.2)), sl = L / nSeg;
+    const nSeg = Math.max(1, Math.round(L / 3.6)), sl = L / nSeg;
     for (let k = 0; k < nSeg; k++) {
       const t0 = k * sl, cx = ax + ux * (t0 + sl / 2) + nx * out, cz = az + uz * (t0 + sl / 2) + nz * out;
       if (gaps.some(([gx2, gz2, r]) => Math.hypot(cx - gx2, cz - gz2) < r)) continue;
       if (skip && [0, 0.5, 1].some((f) => skip(ax + ux * (t0 + sl * f), az + uz * (t0 + sl * f)))) continue;
       const lows = Array.from({ length: 9 }, (_, j) => { const t = t0 + sl * j / 8; return gy(ax + ux * t + nx * (out + 0.5), az + uz * t + nz * (out + 0.5)); });
       const base = Math.min(...lows) - 0.08, hh = yTop + 0.35 - base; if (hh < 0.6) continue;
-      const card = makeCard([[-sl / 2 - 0.02, 0], [sl / 2 + 0.02, 0], [sl / 2 + 0.02, hh], [-sl / 2 - 0.02, hh]], { paint: K.paintRetain({ gy: (u) => Math.max(0, lows[Math.round(u * 8)] - base) }), paper: H.paper, thickness: 0.1, edgeWidth: 0.05, pxPerUnit: 34, seed: 820 + i * 17 + k, folds: ['bottom'] });
+      const card = makeCard([[-sl / 2 - 0.02, 0], [sl / 2 + 0.02, 0], [sl / 2 + 0.02, hh], [-sl / 2 - 0.02, hh]], { paint: K.paintRetain({ gy: (u) => Math.max(0, lows[Math.round(u * 8)] - base) }), paper: H.paper, thickness: 0.1, edgeWidth: 0.05, pxPerUnit: 24, seed: 820 + i * 17 + k, folds: ['bottom'] });
       popup(null, null, { node: card, height: hh, x: cx, z: cz, yaw: Math.atan2(nx, nz), level: true, y: base, sight: false });
       walk.wall(cx - ux * sl / 2, cz - uz * sl / 2, cx + ux * sl / 2, cz + uz * sl / 2, { r: 0.3 });
     }
@@ -357,46 +358,46 @@ function buildWorld() {
   retaining(MAIN_PAD, MAIN_Y, { skip: (x, z) => nearStairs(x, z, 0.3) });
   retaining(rectPts(B['학봉관'], 0.6), natural(...B['학봉관'].c));
   boxBuilding(B['우정학사'], { floors: 4, front: K.paintSide({ floors: 4, band: C.teal, label: '우정학사' }), gable: K.paintDorm({ floors: 4, band: C.teal, name: '우정학사' }), roof: K.paintRoof({ color: '#c98a6a', edge: C.teal }) });
-  boxBuilding(B['스마트팜'], { wallH: 2.9, roofH: 1.6, front: K.paintGreenhouse('스마트팜'), gable: K.paintGreenhouse(''), roof: K.paintGreenhouse('') });
+  boxBuilding(B['스마트팜'], { wallH: 4.6, roofH: 2.6, front: K.paintGreenhouse('스마트팜'), gable: K.paintGreenhouse(''), roof: K.paintGreenhouse('') });
   SITE.neighbours.forEach((b, i) => { if (!H.inReach(b.c[0], b.c[1], 0.15, 3) || inCampus(b.c[0], b.c[1])) return; if (b.c[1] > SITE.gate[1] - 1 && H.inFrame(b.c[0], b.c[1], 0.05, 1)) return; villa(b, i); });
 
   // 7b. 교문과 게양대
   const [gx, gz] = SITE.gate;
   popup(...K.gateArch(), { x: gx + 0.5, z: gz + 0.4, yaw: 0, scale: 1.1 }); walk.solid(gx - 2.65, gz + 0.4, 0.6); walk.solid(gx + 3.65, gz + 0.4, 0.6);
   mark(gx, gz, 4.4);
-  { const mx = MH.stairsLow[0] + 3.0, mz = MH.stairsLow[1] - 1.6; popup(...K.flags(), { x: mx, z: mz, yaw: 0.6, solid: 0.6 }); mark(mx, mz, 2); }
+  { const mx = MH.stairsLow[0] + 5.5, mz = MH.stairsLow[1] - 3.0; popup(...K.flags(), { x: mx, z: mz, yaw: 0.6, solid: 0.6 }); mark(mx, mz, 2); }
 
   // 7c. 주인공과 등교하는 학생들(오르막 벚꽃길)
   const hero = placeHero(...HERO_AT, Math.PI * 0.85); mark(...HERO_AT, 2.0);
   H.spots.gate = [gx, gz - 1]; H.spots.hero = HERO_AT;
-  const path = densify(BLOSSOM_ROAD, 1.0).filter(([x, z]) => z > 4.0), STU = [];
+  const path = densify(BLOSSOM_ROAD, 1.5).filter(([x, z]) => z > 8.0), STU = [];
   for (let k = 1; k < path.length - 1; k++) {
     rnd = P2.rng(400 + k); if (rnd() < 0.3) continue;
-    const [x0, z0] = path[k], [x1, z1] = path[k + 1], tx = x1 - x0, tz = z1 - z0, n = Math.hypot(tx, tz) || 1, side = (k % 3 === 0 ? -0.7 : k % 3 === 1 ? 0.5 : (rnd() - 0.5) * 1.6), x = x0 - tz / n * side + tx / n * (rnd() - 0.5) * 0.6, z = z0 + tx / n * side + tz / n * (rnd() - 0.5) * 0.6;
+    const [x0, z0] = path[k], [x1, z1] = path[k + 1], tx = x1 - x0, tz = z1 - z0, n = Math.hypot(tx, tz) || 1, side = (k % 3 === 0 ? -1.1 : k % 3 === 1 ? 0.8 : (rnd() - 0.5) * 2.6), x = x0 - tz / n * side + tx / n * (rnd() - 0.5) * 0.6, z = z0 + tx / n * side + tz / n * (rnd() - 0.5) * 0.6;
     if (Math.hypot(x - HERO_AT[0], z - HERO_AT[1]) < 1.6 || Math.abs(z - gz) < 2.6 || inFoot(x, z, 0.3) || inField(x, z, 1.2) || nearStairs(x, z, 0.6) || Math.abs(polyDist(x, z, MAIN_PAD)) < 0.9 || Math.abs(polyDist(x, z, NEW_PAD)) < 0.9 || STU.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 1.0)) continue;
     const h = popup(...K.student(rnd), { x, z, scale: 0.92 + rnd() * 0.1, sway: 0.15 }); STU.push([x, z, h]);
   }
-  for (const [x, z] of [[-5.4, 21.4], [-17.0, 21.4], [-10.6, 1.9], [3.6, 5.9]]) for (let i = 0; i < 3; i++) { rnd = P2.rng(700 + x * 10 + i); const sx = x + (i - 1) * 0.75, sz = z + (rnd() - 0.5) * 0.5;
+  for (const [x, z] of [[-10.8, 42.8], [-34.0, 42.8], [-21.2, 3.8], [7.2, 11.8], [-2.0, 4.0]]) for (let i = 0; i < 3; i++) { rnd = P2.rng(700 + x * 10 + i); const sx = x + (i - 1) * 0.75, sz = z + (rnd() - 0.5) * 0.5;
     if (inFoot(sx, sz, 0.2) || inField(sx, sz, 1.2) || nearStairs(sx, sz, 0.4) || Math.abs(polyDist(sx, sz, NEW_PAD)) < 0.8 || !H.inReach(sx, sz, 0.1, 1)) continue; const h = popup(...K.student(rnd), { x: sx, z: sz, scale: 0.92 }); STU.push([sx, sz, h]); }
   // 운동장에서 공 차는 학생들
-  for (const [x, z] of [[-3.5, 10.5], [-1.0, 12.8], [2.5, 9.5], [0.8, 11.6]]) { rnd = P2.rng(750 + x * 10); const h = popup(...K.student(rnd, { step: true }), { x, z, scale: 0.85, y: FIELD_Y + 0.02 }); STU.push([x, z, h]); }
+  for (const [x, z] of [[-7.0, 21.0], [-2.0, 25.6], [5.0, 19.0], [1.6, 23.2], [-13.0, 24.0], [8.0, 27.0], [-9.0, 28.5]]) { rnd = P2.rng(750 + x * 10); const h = popup(...K.student(rnd, { step: true }), { x, z, scale: 0.85, y: FIELD_Y + 0.02 }); STU.push([x, z, h]); }
   for (const [x, z] of STU) mark(x, z, 0.7);
 
   // 7d. 소품
   { const c = SITE.courts[0], q = rectPts(c, -0.2); for (const e of [0, 1]) { const [ax, az] = q[e ? 1 : 0], [bx, bz] = q[e ? 2 : 3], x = (ax + bx) / 2 + (e ? 0.3 : -0.3), z = (az + bz) / 2; popup(...K.hoop(), { x, z, scale: 0.9, solid: 0.3 }); mark(x, z, 1.2); } }
-  for (const [x, z, yaw] of [[11.0, 5.4, 0], [-13.6, 8.6, 1.3], [14.6, 15.6, 0], [-19.0, 2.5, 0.3], [11.5, 10.5, -0.2]]) if (free(x, z, 0)) { popup(...K.bench(), { x, z, yaw, scale: 0.9, solid: 0.6 }); mark(x, z, 1.4); }
-  for (const [x, z] of [[9.6, 15.2], [-15.0, 18.6]]) if (free(x, z, 0)) { popup(...K.bikeRack(), { x, z, yaw: 0, scale: 0.9, solid: 1.0 }); mark(x, z, 2.2); }
-  { const bx = SITE.gate[0] + 9.5, bz = SITE.gate[1] + 2.3; popup(...K.bus(), { x: bx, z: bz, yaw: 0, scale: 1.0, solid: 1.4 }); mark(bx, bz, 3.2);
+  for (const [x, z, yaw] of [[22.0, 10.8, 0], [-27.2, 17.2, 1.3], [29.2, 31.2, 0], [-38.0, 5.0, 0.3], [23.0, 21.0, -0.2], [-2.0, 10.6, 0], [4.0, 10.6, 0]]) if (free(x, z, 0)) { popup(...K.bench(), { x, z, yaw, scale: 0.9, solid: 0.6 }); mark(x, z, 1.4); }
+  for (const [x, z] of [[19.2, 30.4], [-30.0, 37.2]]) if (free(x, z, 0)) { popup(...K.bikeRack(), { x, z, yaw: 0, scale: 0.9, solid: 1.0 }); mark(x, z, 2.2); }
+  { const bx = SITE.gate[0] + 12.0, bz = SITE.gate[1] + 4.2; popup(...K.bus(), { x: bx, z: bz, yaw: 0, scale: 1.0, solid: 1.4 }); mark(bx, bz, 3.2);
     const CARS = ['#f4f1ea', '#3c62a8', '#2e2a36', '#d0473a', '#9aa0ae', '#4f8a5a'];
     let ci = 0; for (const p2 of SITE.parking) { const xs = p2.map((q) => q[0]), zs = p2.map((q) => q[1]), z0 = Math.min(...zs), z1 = Math.max(...zs);
-      for (let x = Math.min(...xs) + 1.6; x < Math.max(...xs) - 1.2; x += 2.0) { rnd = P2.rng(800 + ci); const zz = z0 + (z1 - z0) * 0.3; if (rnd() < 0.45 || inField(x, zz, 0.3) || keepOut.some(([kx, kz, r]) => Math.hypot(x - kx, zz - kz) < r)) { ci++; continue; }
+      for (let x = Math.min(...xs) + 1.6; x < Math.max(...xs) - 1.2; x += 2.3) { rnd = P2.rng(800 + ci); const zz = z0 + (z1 - z0) * 0.3; if (rnd() < 0.45 || inField(x, zz, 0.3) || keepOut.some(([kx, kz, r]) => Math.hypot(x - kx, zz - kz) < r)) { ci++; continue; }
         popup(...K.car(CARS[ci++ % CARS.length]), { x, z: zz, yaw: Math.PI / 2 + (rnd() - 0.5) * 0.1, scale: 0.6, solid: 0.9 }); mark(x, zz, 1.0); } } }
-  for (const i of [0, 1]) { const pts = densify(INNER[i], 7); for (let k = 1; k < pts.length; k++) { const [x0, z0] = pts[k - 1], [x1, z1] = pts[k], tx = x1 - x0, tz = z1 - z0, n = Math.hypot(tx, tz) || 1, x = x1 + tz / n * 1.8, z = z1 - tx / n * 1.8;
-    if (!free(x, z, 0) || polyDist(x, z, PLAZA) < 1.0 || (z < FIELD.z0 && z > 3.5 && x > FIELD.x0 - 2 && x < FIELD.x1 + 1) || T.steep(x, z) > 0.5 || !H.inReach(x, z, 0.1, 2)) continue; popup(...K.lampPost(), { x, z, scale: 0.8, solid: 0.3 }); mark(x, z, 1.1); } }
+  for (const i of [0, 1]) { const pts = densify(INNER[i], 9); for (let k = 1; k < pts.length; k++) { const [x0, z0] = pts[k - 1], [x1, z1] = pts[k], tx = x1 - x0, tz = z1 - z0, n = Math.hypot(tx, tz) || 1, x = x1 + tz / n * 2.8, z = z1 - tx / n * 2.8;
+    if (!free(x, z, 0) || polyDist(x, z, PLAZA) < 1.0 || (z < FIELD.z0 && z > 7 && x > FIELD.x0 - 4 && x < FIELD.x1 + 2) || T.steep(x, z) > 0.5 || !H.inReach(x, z, 0.1, 2)) continue; popup(...K.lampPost(), { x, z, scale: 0.8, solid: 0.3 }); mark(x, z, 1.1); } }
 
   // 7e. 까치·고양이
   const LIFE = [];
-  for (const [k, x0, z0] of [['magpie', -9.0, 3.5], ['magpie', 9.0, 6.8], ['magpie', 16.0, 0.5], ['cat', -18.8, 4.6], ['cat', 12.8, 13.2]]) { let x = x0, z = z0; rnd = P2.rng(900 + x0); for (let t = 0; t < 8 && !free(x, z, 0); t++) { x = x0 + (rnd() - 0.5) * 4; z = z0 + (rnd() - 0.5) * 4; }
+  for (const [k, x0, z0] of [['magpie', -18.0, 7.0], ['magpie', 18.0, 13.6], ['magpie', 32.0, 1.0], ['cat', -37.6, 9.2], ['cat', 25.6, 26.4], ['magpie', -24.0, 30.0]]) { let x = x0, z = z0; rnd = P2.rng(900 + x0); for (let t = 0; t < 8 && !free(x, z, 0); t++) { x = x0 + (rnd() - 0.5) * 6; z = z0 + (rnd() - 0.5) * 6; }
     const h = popup(...(k === 'cat' ? K.cat(rnd() < 0.5 ? '#d98a3e' : '#f4efe6') : K.magpie()), { x, z, scale: k === 'cat' ? 0.9 : 0.8 }); LIFE.push([h, k === 'cat' ? 'pet' : 'peck']); mark(x, z, 1); }
 
   // 7f. 나무(한 번 인쇄, 여러 장에 찍기)
@@ -404,48 +405,49 @@ function buildWorld() {
   const variants = (make, n) => Array.from({ length: n }, () => { const [pts, paint] = make(); return { pts, paint, mat: H.printed(pts, paint, { cross: true }) }; });
   const CHERRY = variants(() => K.cherry(rnd, { h: 5.6 + rnd() * 1.4, w: 4.8 + rnd() * 1.2, color: rnd() < 0.3 ? '#f8d8e0' : C.blossom }), 5);
   const ZELK = variants(() => K.zelkova(rnd, { h: 6 + rnd() * 1.2, w: 5 + rnd() }), 3), PINE = variants(() => K.pine(rnd, { h: 5.5 + rnd(), w: 3.4 + rnd() * 0.6 }), 3);
-  const trees = [];
+  const trees = [], TREE = 1.35;
   const tree = (x, z, s = 1, kind = null) => {
-    if (!treeOK(x, z, 1.5 * s)) return;
+    if (!treeOK(x, z, 1.5 * s * TREE)) return;
     const r = rnd(), k = kind || (r < 0.4 ? 'cherry' : r < 0.7 ? 'zelkova' : 'pine'), set = k === 'cherry' ? CHERRY : k === 'zelkova' ? ZELK : PINE, v = set[Math.floor(rnd() * set.length)];
-    popup(v.pts, v.paint, { x, z, cross: true, scale: s, sway: 0.35, solid: 0.5, materials: v.mat }); trees.push([x, z]); mark(x, z, 1.6 * s);
+    const S = s * TREE;   // v3: 캠퍼스를 2배로 키운 만큼 나무도 1.35배(실제 나무 12~18 m)
+    popup(v.pts, v.paint, { x, z, cross: true, scale: S, sway: 0.35, solid: 0.5, materials: v.mat }); trees.push([x, z]); mark(x, z, 1.6 * S);
   };
-  { const pts = densify(BLOSSOM_ROAD, 3.0);
-    for (let k = 0; k < pts.length - 1; k++) for (const s of [-1, 1]) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], tx = x1 - x0, tz = z1 - z0, n = Math.hypot(tx, tz) || 1, x = x0 - tz / n * s * 2.1, z = z0 + tx / n * s * 2.1;
-      if (inFoot(x, z, 2.2) || inPark(x, z) || inCourt(x, z, 0.3) || inField(x, z, 2.0) || polyDist(x, z, MAIN_PAD) < 2.0 || polyDist(x, z, NEW_PAD) < 2.0 || nearStairs(x, z, 2.0) || Math.hypot(x - HERO_AT[0], z - HERO_AT[1]) < 2.2 || Math.hypot(x - gx, z - gz) < 4.2 || trees.some(([a, b]) => Math.hypot(x - a, z - b) < 3.6)) continue;
+  { const pts = densify(BLOSSOM_ROAD, 3.6);
+    for (let k = 0; k < pts.length - 1; k++) for (const s of [-1, 1]) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], tx = x1 - x0, tz = z1 - z0, n = Math.hypot(tx, tz) || 1, x = x0 - tz / n * s * 3.4, z = z0 + tx / n * s * 3.4;
+      if (inFoot(x, z, 2.2) || inPark(x, z) || inCourt(x, z, 0.3) || inField(x, z, 2.0) || polyDist(x, z, MAIN_PAD) < 2.0 || polyDist(x, z, NEW_PAD) < 2.0 || nearStairs(x, z, 2.0) || Math.hypot(x - HERO_AT[0], z - HERO_AT[1]) < 2.2 || Math.hypot(x - gx, z - gz) < 4.2 || trees.some(([a, b]) => Math.hypot(x - a, z - b) < 4.4)) continue;
       tree(x, z, 0.7 + rnd() * 0.12, 'cherry'); }
     for (const [x, z] of [[gx - 1.9, gz - 3.0]]) if (!inFoot(x, z, 0.9) && !inField(x, z, 0.4)) tree(x, z, 0.55, 'cherry');
-    for (let x = gx - 22; x < gx + 30; x += 4.2) { const z = gz + 4.3; if ((x > gx - 6.5 && x < gx + 13) || trees.some(([a, b]) => Math.hypot(x - a, z - b) < 3)) continue; tree(x, z, 0.8 + rnd() * 0.15, 'cherry'); } }
+    for (let x = gx - 44; x < gx + 60; x += 4.2) { const z = gz + 6.5; if ((x > gx - 6.5 && x < gx + 13) || trees.some(([a, b]) => Math.hypot(x - a, z - b) < 3)) continue; tree(x, z, 0.8 + rnd() * 0.15, 'cherry'); } }
   { const poly = SITE.campus;
     for (let i = 0; i < poly.length - 1; i++) { const [ax, az] = poly[i], [bx, bz] = poly[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.floor(L / 3.6);
       for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, px = ax + (bx - ax) * t, pz = az + (bz - az) * t; let nx = -(bz - az) / L, nz = (bx - ax) / L;
         if (!inPoly(px + nx, pz + nz, poly)) { nx = -nx; nz = -nz; }
-        const x = px + nx * 1.4, z = pz + nz * 1.4;
+        const x = px + nx * 2.4, z = pz + nz * 2.4;
         if (!free(x, z, 0.5) || inFoot(x, z, 2.0) || T.steep(x, z) > 0.6 || !H.inReach(x, z, 0.15, 3) || trees.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 3.0)) continue;
         tree(x, z, 0.85 + rnd() * 0.2, rnd() < 0.5 ? 'cherry' : null); } } }
   const cellSeed = (gx2, gz2, salt) => (Math.imul(Math.round(gx2 * 10), 73856093) ^ Math.imul(Math.round(gz2 * 10), 19349663) ^ Math.imul(salt, 83492791)) >>> 0;
   const lush = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.13 + 1.3) * Math.sin(z * 0.15 + 4.1) + 0.18 * Math.sin(x * 0.22 + z * 0.17 + 2.2);
   const parks = Object.values(SITE.parks), inParkLand = (x, z) => parks.some((p) => inPoly(x, z, p));
-  const fill = (see) => { for (let gz2 = -62; gz2 <= 48; gz2 += 3.0) for (let gx2 = -68; gx2 <= 72; gx2 += 3.0) {
-    rnd = P2.rng(cellSeed(gx2, gz2, 31)); const x = gx2 + (rnd() - 0.5) * 2.4, z = gz2 + (rnd() - 0.5) * 2.4;
+  const fill = (see, st = 3.2) => { for (let gz2 = H.bounds.z0 + 2; gz2 <= H.bounds.z1 - 4; gz2 += st) for (let gx2 = H.bounds.x0 + 4; gx2 <= H.bounds.x1 - 4; gx2 += st) {
+    rnd = P2.rng(cellSeed(gx2, gz2, 31)); const x = gx2 + (rnd() - 0.5) * st * 0.8, z = gz2 + (rnd() - 0.5) * st * 0.8;
     if (!see(x, z, 0.12, gy(x, z) + 3)) continue;
-    const inside = inCampus(x, z), hill = !inside && natural(x, z) > 5.0, l = lush(x, z) + (inParkLand(x, z) ? 0.3 : 0) + (hill ? 0.45 : 0);
+    const inside = inCampus(x, z), hill = !inside && natural(x, z) > 8.0, l = lush(x, z) + (inParkLand(x, z) ? 0.3 : 0) + (hill ? 0.45 : 0);
     if (!free(x, z, 0.7) || polyDist(x, z, MAIN_PAD) < 1.5 || polyDist(x, z, NEW_PAD) < 1.5 || nearStairs(x, z, 1.5) || inField(x, z, 2.0)) continue;
     if (!inside && l < 0.45) continue;
-    if ((l > 0.55 || inParkLand(x, z)) && !inFoot(x, z, 2.0) && trees.every(([tx, tz]) => Math.hypot(x - tx, z - tz) > (inside ? 4.0 : hill ? 3.6 : 3.2))) { tree(x, z, 0.8 + rnd() * 0.3, hill ? (rnd() < 0.55 ? 'pine' : 'zelkova') : null); continue; }
+    if ((l > 0.55 || inParkLand(x, z)) && !inFoot(x, z, 2.0) && trees.every(([tx, tz]) => Math.hypot(x - tx, z - tz) > (inside ? 5.5 : hill ? 4.6 : 4.4))) { tree(x, z, 0.8 + rnd() * 0.3, hill ? (rnd() < 0.55 ? 'pine' : 'zelkova') : null); continue; }
     if (!inside && rnd() < 0.6) continue;
     if (T.steep(x, z) > 0.6) continue;
     popup(...K.bush(rnd, { w: 2.4 + rnd(), kind: rnd() < 0.5 ? 'forsythia' : 'azalea' }), { x, z, scale: 0.85 + rnd() * 0.2, sway: 0.2, solid: 0.5 }); mark(x, z, 1.3);
   } };
-  fill(H.inFrame);
+  fill(H.inFrame, 3.8);
   rnd = P2.rng(303);
   for (const [sx, dz, s] of [[-1.0, 4.5, 1.5], [0.75, 6, 1.45], [1.08, 4.5, 1.6]]) { const p = H.groundAt(sx, -1); if (!p) continue; tree(p.x, p.z + dz, s, 'cherry'); }
-  RES = 0.7; fill((x, z, m, y) => H.inReach(x, z, 0.02, y) && !H.inFrame(x, z, m, y)); RES = 1;
+  RES = 0.7; fill((x, z, m, y) => H.inReach(x, z, 0.02, y) && !H.inFrame(x, z, m, y), 4.6); RES = 1;
 
   // 8. 살아 있는 학교
   const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: H.heroHeight, seed: 23, wind: [0.8, 0.35], groundAt: gy });
-  life.fallers({ count: 260, cut: 'petal', colors: ['#f8d0da', '#f6c0ce', '#fff0f3', '#f2b0c2'], size: [0.07, 0.11], fall: [0.25, 0.45], sway: 0.8, tumble: 1.6, land: 6 });
-  life.flock({ size: 5, height: 5.0, colors: ['#3a3440', '#f2efe8'] });
+  life.fallers({ count: 320, cut: 'petal', colors: ['#f8d0da', '#f6c0ce', '#fff0f3', '#f2b0c2'], size: [0.07, 0.11], fall: [0.25, 0.45], sway: 0.8, tumble: 1.6, land: 6 });
+  life.flock({ size: 6, height: 9.0, colors: ['#3a3440', '#f2efe8'] });
   for (const [h, behaviour] of LIFE) life.critter(h.group, { behaviour, hero: H.hero.group.position, walk: H.walk, roam: 1.2 });
   STU.forEach(([x, z, h], i) => { if (i % 3 === 0) life.critter(h.group, { behaviour: 'pet', hero: H.hero.group.position, walk: H.walk, roam: 0.8, speed: 0.5 }); else H.walk.solid(x, z, 0.12); });   // 서 있는 학생은 통과하지 않는다(1인칭에서 얼굴에 붙지 않게)
   life.setNight(0);
