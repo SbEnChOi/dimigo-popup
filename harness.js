@@ -527,17 +527,20 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // [디미고] 1인칭 보기: V 키(또는 화면 버튼)로 켜고 끈다. 카메라가 주인공 눈높이에서 그가 보는 쪽을 본다.
     // WASD = 보는 쪽 기준 앞·뒤·옆걸음, ←→ = 고개 돌리기, 끌기 = 둘러보기. 렌즈는 넓게(약 65도), 흐림은 끄고 먼 곳만 아지랑이.
     const FP = { on: false, yaw: 0, pitch: -4, eyeY: 0, turn: 0, bob: 0, saved: null, listeners: [] };
+    let inside = null;
+    const portalFrom = new THREE.Vector3();
     const EYE = heroHeight * 0.6;    // 눈높이 약 2.15: 다른 학생(키 약 2.5)의 눈과 같은 높이라 얼굴이 화면에 들어온다
     const DIST0 = view.dist;
     if (flags.WALK) {
       // physical keys (e.code: any layout, caps lock or shift), no modifier chords, all released when the page loses
       // focus (a key let go in another window never sticks)
       addEventListener('keydown', (e) => {
+        if (inside && e.code === 'Escape' && !e.repeat) { leaveLobby(); e.preventDefault(); return; }
         if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { setFP(!FP.on); e.preventDefault(); return; }
-        if (!KEYS[e.code] || e.metaKey || e.ctrlKey || e.altKey) return; keys.add(e.code); e.preventDefault(); });
+        if (!KEYS[e.code] || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; keys.add(e.code); e.preventDefault(); });
       addEventListener('keyup', (e) => keys.delete(e.code));
-      addEventListener('blur', () => keys.clear());
-      document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
+      addEventListener('blur', resetPortalInput);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) resetPortalInput(); });
     }
     // camera window (as the source game frames its player): a STILL zone round the hero where the camera does not move
     // at all (short moves and stops leave the frame dead still: no glide after the keys are let go), a soft zone where
@@ -678,8 +681,9 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       const il = Math.hypot(ix, iz), wx = il ? ix / il : 0, wz = il ? iz / il : 0;
       if (il && !moved) { moved = true; if (focus && !focusAt) { focusFrom.copy(post.focus); focusBlend = 0; } }   // the lens eases from the overview's subject to him
       // velocity: a constant-rate approach to the wanted one
-      const dvx = wx * SPEED - vel.x, dvz = wz * SPEED - vel.z, dvl = Math.hypot(dvx, dvz), maxDv = ACCEL * dt;
-      if (dvl <= maxDv) vel.set(wx * SPEED, 0, wz * SPEED); else { vel.x += dvx / dvl * maxDv; vel.z += dvz / dvl * maxDv; }
+      const speed = inside ? 3.7 : SPEED;
+      const dvx = wx * speed - vel.x, dvz = wz * speed - vel.z, dvl = Math.hypot(dvx, dvz), maxDv = ACCEL * dt;
+      if (dvl <= maxDv) vel.set(wx * speed, 0, wz * speed); else { vel.x += dvx / dvl * maxDv; vel.z += dvz / dvl * maxDv; }
       const sp = Math.hypot(vel.x, vel.z);
       // heading: toward the input (or the remaining velocity while coasting), smoothed
       let dh = 0;
@@ -687,7 +691,17 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       else if (il || sp > 0.05) { const want = il ? Math.atan2(wx, wz) : Math.atan2(vel.x, vel.z); dh = wrapA(want - heading) * (1 - Math.exp(-TURN * dt)); heading = wrapA(heading + dh); }
       yawRate += (dh / Math.max(dt, 1e-4) - yawRate) * (1 - Math.exp(-20 * dt));
       const x0 = heroPos.x, z0 = heroPos.z;
-      if (sp > 1e-4) { walk.move(heroPos, vel.x * dt, vel.z * dt); if (vel.x) facing = Math.sign(vel.x); }
+      if (sp > 1e-4) {
+        portalFrom.copy(heroPos);
+        (inside?.room.walk ?? walk).move(heroPos, vel.x * dt, vel.z * dt);
+        if (inside ? inside.room.exits(portalFrom, heroPos) : H.lobby?.enters(portalFrom, heroPos)) {
+          if (inside) { leaveLobby(); return; }
+          if (up && H.lobby.canEnter()) { enterLobby(); return; }
+          // Keep the player outside while the book is closed or the room is still printing.
+          heroPos.copy(portalFrom);
+        }
+        if (vel.x) facing = Math.sign(vel.x);
+      }
       const d = Math.hypot(heroPos.x - x0, heroPos.z - z0); walked += d;
       if (sp > 1e-4 && dt > 0 && d < sp * dt * 0.98) vel.set((heroPos.x - x0) / dt, 0, (heroPos.z - z0) / dt);   // blocked or sliding: keep only what the obstacle allowed
       gait += ((d > 1e-4 ? 1 : 0) - gait) * (1 - Math.exp(-dt * 10));
@@ -696,6 +710,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       // (front / back flapping) once a frame is longer than ~1 / (2 x 0.75 x 21.4) = 31 ms, i.e. below ~32 fps
       const leanTo = LEAN * Math.min(1, sp / SPEED), ln = Math.max(1, Math.ceil(dt * 240)), lh = dt / ln;
       for (let i = 0; i < ln; i++) { leanV += (LEAN_W * LEAN_W * (leanTo - lean) - 2 * LEAN_Z * LEAN_W * leanV) * lh; lean += leanV * lh; }
+      if (inside) return;
       H.heroStride?.(walked, gait);
       sync(); pose(dt);
       if (FP.on) { if (heroPos.distanceTo(shadowAt) > 2) { shadowAt.copy(heroPos); fitShadow(lights, shadowAt); } return; }   // 1인칭: 따라가는 카메라 대신 눈 카메라(step 끝)
@@ -705,6 +720,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     }
     let time = 0;
     function step(dt) {
+      if (inside) { walkStep(dt); if (inside) placeEye(dt); return; }
       time += dt;
       for (const h of hinges) {
         h.update(dt);
@@ -715,6 +731,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       // starts on a deck stands on it when it has risen, and his first step is from there
       if (!moved) { const s = walk.surface(heroPos.x, heroPos.z); if (s) heroPos.y = s.y; sync(); }
       if (flags.WALK) walkStep(dt);
+      if (inside) return;
       if (focusBlend < 1) focusBlend = Math.min(1, focusBlend + dt / 0.6);
       for (const fn of H.stepHooks) fn(time, dt);
       view.yaw += (view.tyaw - view.yaw) * (1 - Math.exp(-dt * 6));
@@ -725,20 +742,20 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // [디미고] 1인칭 카메라: 눈높이(계단·비탈에서 부드럽게), 걸을 때 살짝 흔들림, FP.yaw/pitch 쪽을 본다
     const _look = new THREE.Vector3();
     function placeEye(dt) {
-      const want = heroPos.y + EYE;
+      const want = heroPos.y + (inside ? 1.63 : EYE);
       FP.eyeY = dt > 0 ? FP.eyeY + (want - FP.eyeY) * (1 - Math.exp(-dt * 12)) : want;
       const bob = Math.sin(walked * 1.9) * 0.05 * gait, y = rad(FP.yaw), p = rad(FP.pitch);
       // 눈은 몸 가운데보다 조금 뒤(0.35): 벽에 붙어 서도(걷기 반지름 0.6) 눈앞 0.95 거리라 벽이 화면을 덮지 않는다
-      const back = 0.55;
+      const back = inside ? 0 : 0.55;
       camera.position.set(heroPos.x + Math.sin(y) * back, FP.eyeY + bob, heroPos.z + Math.cos(y) * back);
       _look.set(camera.position.x - Math.sin(y) * Math.cos(p), FP.eyeY + bob + Math.sin(p), camera.position.z - Math.cos(y) * Math.cos(p));
       camera.lookAt(_look); camera.updateMatrixWorld();
-      target.set(heroPos.x, heroPos.y + 1.5, heroPos.z);   // 꽃잎·새 떼(paper-life)가 그의 둘레에 머물게
+      if (!inside) target.set(heroPos.x, heroPos.y + 1.5, heroPos.z);   // 꽃잎·새 떼(paper-life)가 그의 둘레에 머물게
     }
     const fpFov = () => THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(rad(38)) / camera.aspect)), 46, 72);   // 가로 약 76도
     function inputYaw() { return FP.on ? FP.yaw : view.yaw; }
     function setFP(on) {
-      if (on === FP.on || !flags.WALK) return FP.on;
+      if (inside || on === FP.on || !flags.WALK) return FP.on;
       FP.on = on;
       if (on) {
         FP.saved = { near: camera.near, fov: camera.fov, bg: scene.background.clone(), o: { maxBlur: post.o.maxBlur, hazeStart: post.o.hazeStart, hazeEnd: post.o.hazeEnd, hazeAmount: post.o.hazeAmount, vignette: post.o.vignette, falloff: post.o.falloff, falloffTint: post.o.falloffTint } };
@@ -760,9 +777,33 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       for (const fn of FP.listeners) fn(on);
       return on;
     }
+    function resetPortalInput() {
+      keys.clear(); steering = null; drag = null; vel.set(0, 0, 0); walked = gait = 0;
+      dispatchEvent(new Event('papercraft:spacechange'));
+    }
+    function enterLobby() {
+      const room = H.lobby.room;
+      const wasFP = FP.on;
+      if (!wasFP) setFP(true);
+      inside = { room, wasFP, yaw: FP.yaw, pitch: FP.pitch };
+      heroPos.set(0, 0, room.spawnZ); FP.yaw = 0; FP.pitch = 1;
+      resetPortalInput(); resize(); placeEye(0);
+      for (const fn of FP.listeners) fn(true);
+    }
+    function leaveLobby(restarting = false) {
+      if (!inside) return;
+      const { wasFP, yaw, pitch } = inside; inside = null;
+      const [x, z] = H.lobby.returnAt;
+      heroPos.set(x, walk.surface(x, z)?.y ?? H.lobby.floor, z); sync();
+      resetPortalInput();
+      if (!wasFP || restarting) setFP(false);
+      else { FP.yaw = yaw; FP.pitch = pitch; placeEye(0); for (const fn of FP.listeners) fn(true); }
+      resize();
+    }
     let focusAt = null;            // look() focuses the lens on a point; otherwise it follows the hero
     let focusBlend = 1; const focusFrom = new THREE.Vector3(), _fg = new THREE.Vector3();
     function render(dt = 0) {
+      if (inside) { renderer.setRenderTarget(null); renderer.render(inside.room.scene, camera); return; }
       for (const fn of H.frameHooks) fn(time, dt);
       const kd = view.dist / 66;
       if (FP.on) post.focus.set(heroPos.x, FP.eyeY, heroPos.z);
@@ -790,14 +831,14 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // the subject, the follow offset, and the lens's blur band
     function resize() {
       const b = frameBox(), el = renderer.domElement;
-      renderer.setPixelRatio(b.pr);
+      renderer.setPixelRatio(inside ? H.lobby.pixelRatio(b, SS, Boolean(SIZE)) : b.pr);
       renderer.setSize(b.w, b.h, false);
       Object.assign(el.style, { position: 'absolute', width: b.cw + 'px', height: b.ch + 'px', left: (innerWidth - b.cw) / 2 + 'px', top: (innerHeight - b.ch) / 2 + 'px' });
       const L = lensFor(b.w / b.h), shape = Math.abs(L.aspect - LENS.aspect) > 1e-3;
       LENS = L; camera.aspect = L.aspect; camera.fov = FP.on ? fpFov() : L.fovY; camera.updateProjectionMatrix();
       [FO[0], FO[1]] = followFor(L);
       if (shape) { TARGET0.copy(aimed(L)); if (!moved && !looking) { target.copy(TARGET0); placeCamera(view.yaw, view.pitch); } }
-      post.setSize(b.w, b.h); post.bandScale = 1 / L.tall; post.magnify = L.mag;
+      if (!inside) post.setSize(b.w, b.h); post.bandScale = 1 / L.tall; post.magnify = L.mag;
       Object.assign(frame, { w: b.w, h: b.h, aspect: L.aspect, fovY: L.fovY, wide: L.wide, tall: L.tall, lat: L.lat, mag: L.mag });
       drawSafe(b);
     }
@@ -814,7 +855,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // [성능] 자동 해상도: 2초 동안 평균 프레임이 24 ms(약 42 fps)보다 길면 화면 배율을 15 %씩 낮춘다(최저 0.7). 캡처(?size)는 그대로.
     let perfN = 0, perfT = 0;
     const perfCheck = (ms) => {
-      if (SIZE || Q.has('dpr') || document.hidden) return;
+      if (inside || SIZE || Q.has('dpr') || document.hidden) { perfN = perfT = 0; return; }
       perfN++; perfT += Math.min(ms, 100);
       if (perfT < 2000) return;
       const avg = perfT / perfN; perfN = 0; perfT = 0;
@@ -823,6 +864,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     };
     renderer.setAnimationLoop((now) => { if (!auto) return; const ms = now - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); step(dt); last = now; render(dt); perfCheck(ms); }); // dt clamped to [0, 50 ms]
     function restart() { // a full reset: hinges flat, the hero back at his start, the camera on its first view
+      leaveLobby(true);
       if (FP.on) setFP(false);
       time = 0; for (const h of hinges) h.reset(0);
       heroPos.copy(HERO0); sync(); facing = 1; hero.pivot.scale.x = 1; moved = false; looking = false; view.dist = DIST0;
@@ -835,6 +877,15 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
      *  follows. Returns { reached, of, stuck, y, on, heights }: reached < of means the route is blocked. */
     function walkPath(points, o) {
       moved = true; focusBlend = 1;
+      if (inside) {
+        const { room } = inside, r = room.walk.route(heroPos, points, o);
+        for (let i = 1; i < r.trace.length; i++) {
+          const [a, b] = [r.trace[i - 1], r.trace[i]].map(([x, y, z]) => ({ x, y, z }));
+          if (room.exits(a, b)) { leaveLobby(); return { reached: r.reached, of: r.of, stuck: null, y: heroPos.y, on: 'campus' }; }
+        }
+        placeEye(0);
+        return { reached: r.reached, of: r.of, stuck: r.stuck ?? null, y: heroPos.y, on: 'lobby' };
+      }
       const r = walk.route(heroPos, points, o); sync(); follow(true); assistOff(); updateAssist(0, true);
       const tr = r.trace, ta = tr[Math.max(0, tr.length - 8)], tz = tr[tr.length - 1];
       if (points.length) facing = Math.sign(points[points.length - 1][0] - tr[0][0]) || facing;
@@ -886,13 +937,14 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // capture hook: restart() folds everything flat and replays from t = 0, so step(0.8) is a true mid-rise frame;
     // step(sec) advances a fixed clock (stops the real-time loop) and renders
     window.__papercraft = { step(sec, fps = 60) { auto = false; for (let i = 0; i < Math.round(sec * fps); i++) step(1 / fps); render(); return time; }, restart,
-      resume() { last = performance.now(); auto = true; }, toggle: () => setOpen(!up), post, scene, camera, pieces: hinges.length, hinges, walk, view, target, heroPos,
+      resume() { last = performance.now(); auto = true; }, toggle: () => { if (!inside) setOpen(!up); }, post, scene, camera, pieces: hinges.length, hinges, walk, view, target, heroPos,
       /** steer(x, z): walk him that way (a direction on the page, any length; null stops) through the same
        *  acceleration, turning and blockers as the keys: capture.py's route= clips steer him along waypoints. */
       steer: (x, z) => { steering = x == null || (!x && !z) ? null : [x / Math.hypot(x, z), z / Math.hypot(x, z)]; },
       /** [디미고] 1인칭: firstPerson(true|false) 켜고 끔(지금 상태를 돌려줌), fp 상태, onFirstPerson(fn) 바뀔 때 알림, inputYaw() 조이스틱 방향 기준. */
+      get location() { return inside ? 'lobby' : 'campus'; }, leaveLobby: () => leaveLobby(),
       firstPerson: (on) => setFP(on == null ? !FP.on : !!on), get fp() { return FP.on; }, fpView: FP, onFirstPerson: (fn) => FP.listeners.push(fn), inputYaw,
-      place: (x, z) => { const s = walk.surface(x, z); if (!s) return null; heroPos.set(x, s.y, z); sync(); moved = true; follow(true); focusBlend = 1; assistOff(); updateAssist(0, true); return s.y; },
+      place: (x, z) => { if (inside && z >= inside.room.exitZ) return null; const s = (inside?.room.walk ?? walk).surface(x, z); if (!s) return null; heroPos.set(x, s.y, z); if (inside) { placeEye(0); return s.y; } sync(); moved = true; follow(true); focusBlend = 1; assistOff(); updateAssist(0, true); if (FP.on) placeEye(0); return s.y; },
       walkPath, walkMap, look, spots, buildMs, frame, clips, ready: true, // ready: the build is synchronous; frame: the output frame and its lens; clips(): the hero's cards that cut into each other
       /** Can the lens see him? rays (of 3: thigh, chest, hat) a large piece blocks from the plain view and from the
        *  sight assist's current one, and the assist's offsets (deg). Walk a route with place() and read it. */

@@ -34,6 +34,7 @@ import * as K from './pieces.js';
 import { buildTerrain, drapeSheet, natural, lift, terrace, polyDist } from './terrain.js';
 import { makeStudentDoll } from './hero-doll.js';
 import { createMainLobby } from './interior.js';
+import { crossesDoor, lobbyPixelRatio } from './lobby-space.mjs';
 const { C } = K;
 
 // ---- 1. 빛과 카메라 -------------------------------------------------------------------------------------------------
@@ -219,9 +220,31 @@ function mainHall() {
   const drum = K.paintDrum({ floors, F, base: BASE }), cc = CC, R = CR, dir = DIR, ex = EX[0], ez = EX[1], s0 = S0, low = LOW;
   const side = 2 * R * Math.sin(Math.PI / 16), doorway = 0.79;
   const core = prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, holes: { 0: [[[side / 2 - doorway, 0.03], [side / 2 + doorway, 0.03], [side / 2 + doorway, 2.7], [side / 2 - doorway, 2.7]]] }, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
-  // 로비는 경첩이 아닌 독립 공간. 원통(9.1) 안에 천창(TOP 7.45)을 둔다.
-  const lobby = createMainLobby(H, { CC, R: CR, n: 16, face: Math.PI / 4, y0: MAIN_Y, G: 4.55, TOP: 7.45, drum: core, student: K.student });
-  H.onFrame(lobby.update); H.onRestart(lobby.reset);
+  if (flags.WALK) {
+    const room = createMainLobby(H, K.student), { THREE, renderer } = H;
+    const door = { centre: EX, normal: DIR, halfWidth: doorway - 0.12, floor: MAIN_Y };
+    const gl = renderer.getContext(), gpuMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+    H.lobby = { enters: (a, b) => crossesDoor(a, b, door), canEnter: () => core.p > 0.98 && room.ready, room,
+      returnAt: [ex + dir[0] * 0.85, ez + dir[1] * 0.85], floor: MAIN_Y,
+      pixelRatio: (b, ss, exact) => lobbyPixelRatio(devicePixelRatio, ss, b.w, b.h, gpuMax, exact) };
+    const outline = circle(cc[0], cc[1], R, 16, Math.PI / 4);
+    for (let i = 1; i < outline.length; i++) walk.wall(...outline[i], ...outline[(i + 1) % outline.length], { r: 0.09, name: '본관 외벽' });
+    const back = [ex - dir[0] * 0.98, ez - dir[1] * 0.98];
+    walk.wall(back[0] - LAT[0] * side / 2, back[1] - LAT[1] * side / 2, back[0] + LAT[0] * side / 2, back[1] + LAT[1] * side / 2, { r: 0.09, name: '본관 현관 문턱' });
+    const ink = document.createElement('canvas'); ink.width = 64; ink.height = 96;
+    const g = ink.getContext('2d'); g.translate(32, 48); g.scale(1, 1.5);
+    const grad = g.createRadialGradient(0, 0, 4, 0, 0, 32); grad.addColorStop(0, 'rgba(255,234,179,1)'); grad.addColorStop(1, 'rgba(247,170,91,0)');
+    g.fillStyle = grad; g.fillRect(-32, -32, 64, 64);
+    const map = new THREE.CanvasTexture(ink); map.colorSpace = THREE.SRGBColorSpace;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 2.42), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+    glow.name = 'lobby entrance glow'; glow.position.set(ex - dir[0] * 0.29, MAIN_Y + 1.18, ez - dir[1] * 0.29); glow.rotation.y = Math.PI / 4; glow.visible = false; H.scene.add(glow);
+    H.onFrame(() => {
+      const pos = H.hero.group.position, d = Math.hypot(pos.x - ex, pos.z - ez);
+      if (d < 20) room.prepare();
+      glow.visible = core.p > 0.98 && d < 8;
+      glow.material.opacity = Math.min(0.95, Math.max(0, (8 - d) / 5));
+    });
+  }
   // 현관: 코어 앞(남동쪽), 금빛 기둥 + 청동 차양. 문 그림도 뚫어 실제 공간을 가리지 않는다.
   popup(...K.entrance(), { x: ex, z: ez, yaw: Math.PI * 0.25, y, scale: 1.9, holes: [[[-0.70, 0.02], [0.70, 0.02], [0.70, 0.94], [-0.70, 0.94]]] });
   // 화강암 계단: 현관에서 남동쪽 광장으로 내려가는 디딤판 카드(땅은 같은 기울기의 경사로라 걷기도 된다)

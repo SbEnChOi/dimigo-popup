@@ -43,6 +43,13 @@ if (PLAY) {
     first: touchy ? '조이스틱을 밀어 걷기 · 화면을 끌어서 고개 돌리기' : 'WASD로 걷기 · ← → 또는 드래그로 고개 돌리기 · V: 위에서 보기',
   };
   const show = (on) => {
+    if (P()?.location === 'lobby') {
+      btn.innerHTML = `캠퍼스로 나가기${touchy ? '' : ' <kbd>Esc</kbd>'}`;
+      btn.classList.add('on'); btn.removeAttribute('aria-pressed'); btn.title = '캠퍼스로 나가기';
+      cross.classList.add('on');
+      if (hint) hint.textContent = touchy ? '본관 로비 · 조이스틱으로 걷기 · 화면을 끌어서 둘러보기' : '본관 로비 · WASD로 걷기 · 드래그로 둘러보기';
+      return;
+    }
     btn.innerHTML = on ? `위에서 보기${touchy ? '' : ' <kbd>V</kbd>'}` : `1인칭 보기${touchy ? '' : ' <kbd>V</kbd>'}`;
     btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.title = on ? '위에서 내려다보는 팝업북 보기로 (V)' : '주인공 눈높이 1인칭으로 보기 (V)';
@@ -51,7 +58,7 @@ if (PLAY) {
   };
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());   // 버튼을 누를 때 책장이 접히거나 화면이 돌지 않게
   btn.addEventListener('pointerup', (e) => e.stopPropagation());
-  btn.addEventListener('click', (e) => { e.preventDefault(); P()?.firstPerson(); btn.blur(); });
+  btn.addEventListener('click', (e) => { e.preventDefault(); const p = P(); if (p?.location === 'lobby') p.leaveLobby(); else p?.firstPerson(); btn.blur(); });
   const hook = () => { const p = P(); if (!p?.onFirstPerson) return setTimeout(hook, 200); p.onFirstPerson(show); show(p.fp); };
   hook();
 
@@ -76,7 +83,10 @@ if (PLAY) {
     base.addEventListener('pointerdown', (e) => { if (id !== null) return; id = e.pointerId; base.setPointerCapture(id); base.classList.add('on'); move(e); e.preventDefault(); e.stopPropagation(); });
     base.addEventListener('pointermove', (e) => { if (e.pointerId === id) { move(e); e.preventDefault(); e.stopPropagation(); } });
     base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end); base.addEventListener('lostpointercapture', end);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) end(); });
+    const release = () => { const held = id; end(); if (held !== null && base.hasPointerCapture(held)) base.releasePointerCapture(held); };
+    addEventListener('papercraft:spacechange', release);
+    addEventListener('blur', release);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
     // 1인칭에서 다른 손가락으로 고개를 돌리는 동안, 밀고 있던 방향을 새 시선 기준으로 다시 계산
     setInterval(() => { if (id !== null && last && P()?.fp) move(last); }, 100);
   }

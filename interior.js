@@ -1,19 +1,9 @@
-// 본관 로비(원통 코어 안). 사용자 사진: 둥근 천창이 뚫린 2층 높이 로비, 가운데 조형물(받침에 "Vision · Passion · Service"),
-// 왼쪽 파란 세계지도 벽화, 오른쪽 우주왕복선 발사 벽화, 뒤쪽 흰 계단과 검은 틀 세로창, 붉은 걸레받이, 밝은 돌바닥.
-//
-// 세계와 한 공간: 원통 벽 안쪽에 안벽을 붙여 만들고, 현관 문 구멍으로 그대로 걸어 들어간다(다른 창·장면으로 넘어가지 않음).
-// 책장 접기와 따로: 로비 조각은 경첩(hinge)이 아니다. 클릭해서 책이 접혀도 움직이지 않고, 대신 원통이 다 서 있을 때만 보인다.
-//
-// 최적화(가까이 갈 때만):
-//  1. 처음 열 때는 만들지 않는다(첫 화면이 늦어지지 않게).
-//  2. 주인공이 본관에서 26칸 안으로 오면 인쇄를 시작한다. 한 프레임에 7 ms씩만 나눠서 해서 끊기지 않는다.
-//  3. 다 만든 뒤에도 가까이 있을 때만 그린다(1인칭: 원통에서 10칸 안, 위에서 보기: 주인공이 10칸 안).
-//  4. 카메라가 로비 안에 있으면 먼 동네·뒷산 조각과 날리는 꽃잎을 감춘다(벽에 가려 안 보이는 것을 안 그린다).
-//  5. 그림자를 드리우지도 받지도 않는다(그림자 계산 0). 대신 종이가 조금 스스로 밝다(사진처럼 환한 로비).
-//  6. 같은 무늬는 한 번 인쇄해서 여러 장에 찍는다(계단 디딤판·챌면, 난간, 창 벽).
+// 독립 실내 씬. 기존 로비 벽화·천창·조형물을 재사용하되 치수는 lobby-space.mjs에서 조정한다.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, crossCard, prismFold } from 'papercraft/lib/paperkit-3d.js';
 import { text } from './pieces.js';
+import { WalkField } from 'papercraft/lib/paper-motion.js';
+import { LOBBY, crossesDoor } from './lobby-space.mjs';
 
 const IN = {
   wall: '#f4f3ef', wallB: '#e6e3dc', frame: '#2f3439', pane: '#d7e7ea', paneL: '#f3fafa', base: '#8e2a2e',
@@ -158,15 +148,15 @@ const paintPedestal = (word) => (P) => {
 };
 
 // ---- 로비 ----------------------------------------------------------------------------------------------------------
-/**
- * createMainLobby(H, { CC, R, n, face, y0, G, TOP, drum, student })
- * CC: 원통 가운데 [x, z], R: 원통 반지름, n: 원통 면 수, face: 면 0(현관)의 바깥 방향(라디안, atan2(z, x)), y0: 바닥 높이,
- * G: 2층 바닥(천장) 높이, TOP: 천창 높이, drum: 원통의 경첩(다 서 있을 때만 보인다), student: [pts, paint]를 돌려주는 함수.
- * 걷기 벽·받침·계단은 지금 바로 걷기 장에 넣고(값싸다), 종이는 가까이 왔을 때 만든다.
- */
-export function createMainLobby(H, { CC, R, n = 12, face = Math.PI / 4, y0, G = 4.55, TOP = 7.45, drum = null, student = null }) {
-  const THREE = H.THREE, ap = R * Math.cos(Math.PI / n), rin = ap - 0.12, side = 2 * rin * Math.tan(Math.PI / n) + 0.02;
-  const group = new THREE.Group(); group.name = 'main lobby'; group.visible = false; H.scene.add(group);
+export function createMainLobby(H, student) {
+  const { THREE } = H, { floorRadius: rin, ceiling: TOP, gallery: G, doorHalf, spawnZ, exitZ } = LOBBY;
+  const CC = [0, 0], y0 = 0, n = 12, face = Math.PI / 2, side = 2 * rin * Math.tan(Math.PI / n) + 0.025;
+  const scene = new THREE.Scene(); scene.name = 'main lobby'; scene.background = new THREE.Color('#e2d9cc');
+  scene.add(new THREE.HemisphereLight('#fbfaff', '#a99b8c', 1.26));
+  const sun = new THREE.DirectionalLight('#fff3d6', 1.15); sun.position.set(2, TOP + 2, 1); scene.add(sun);
+  const group = new THREE.Group(); scene.add(group);
+  const walk = new WalkField({ step: 0.36, radius: 0.27 });
+  const exit = { centre: [0, exitZ], normal: [0, -1], halfWidth: doorHalf - walk.radius, floor: 0 };
   const ang = (i) => face - i * 2 * Math.PI / n;                         // 면 i의 바깥 방향
   const at = (a, r) => [CC[0] + Math.cos(a) * r, CC[1] + Math.sin(a) * r];
   const facing = (a) => Math.atan2(-Math.cos(a), -Math.sin(a));             // 카드 앞면(+z)이 방 가운데를 보게
@@ -184,12 +174,15 @@ export function createMainLobby(H, { CC, R, n = 12, face = Math.PI / 4, y0, G = 
   const ST = { a0: -175 * Math.PI / 180, a1: -95 * Math.PI / 180, r1: rin - 1.05, steps: 12 };   // 뒤 벽을 따라 2층으로 오르는 흰 계단
   const inStairs = (x, z, m = 0) => { const dx = x - CC[0], dz = z - CC[1], r = Math.hypot(dx, dz), a = Math.atan2(dz, dx); return r > ST.r1 - m && r < rin + 0.2 && a > ST.a0 - m / r && a < ST.a1 + m / r; };
 
-  // ---- 걷기(지금 바로): 안벽(현관 면 빼고), 조형물 받침, 계단, 서 있는 학생
-  const vR = rin / Math.cos(Math.PI / n), vtx = (i) => at(face + Math.PI / n - i * 2 * Math.PI / n, vR);
-  for (let i = 1; i < n; i++) { const [ax, az] = vtx(i), [bx, bz] = vtx(i + 1); H.walk.wall(ax, az, bx, bz, { r: 0.15, name: 'lobby wall' }); }
-  H.walk.solid(CC[0], CC[1], 1.05);
-  H.walk.block((x, z) => inStairs(x, z));
-  const PEOPLE = [[2.5, 118, 0.2], [2.7, -28, -0.3]].map(([r, deg, turn]) => { const a = deg * Math.PI / 180, p = at(a, r); H.walk.solid(p[0], p[1], 0.3); return { p, yaw: facing(a) + Math.PI + turn }; });
+  // The only walkable gap is the exit. Keep the entrance landing beyond the crossing plane.
+  const vR = rin / Math.cos(Math.PI / n);
+  for (let i = 1; i < n; i++) { const [ax, az] = at(ang(i) + Math.PI / n, vR), [bx, bz] = at(ang(i) - Math.PI / n, vR); walk.wall(ax, az, bx, bz, { r: 0.08, name: 'lobby wall' }); }
+  walk.block((x, z) => {
+    if (z > rin - 0.04) return Math.abs(x) >= doorHalf || z > exitZ + 0.7;
+    return Math.hypot(x, z) > vR || inStairs(x, z);
+  });
+  walk.solid(0, 0, 1.05);
+  const PEOPLE = [[3.5, 142, 0.2], [3.8, -23, -0.3]].map(([r, deg, turn]) => { const a = deg * Math.PI / 180, p = at(a, r); walk.solid(p[0], p[1], 0.3); return { p, yaw: facing(a) + Math.PI + turn }; });
 
   // ---- 종이(가까이 왔을 때, 나눠서 인쇄)
   const tasks = [];
@@ -198,14 +191,18 @@ export function createMainLobby(H, { CC, R, n = 12, face = Math.PI / 4, y0, G = 
     for (let i = 0; i < n; i++) tasks.push(() => {
       const [kind, k = 0] = KIND[i] || ['window'], key = kind === 'map' || kind === 'rocket' ? null : kind;
       const pts = P2.shape.rect(side, TOP), paint = paintLining({ kind, k, W: side, TOP, G });
-      const doorHalf = Math.min(0.79, side / 2 - 0.03);
-      const holes = i === 0 ? [[[-doorHalf, 0.04], [doorHalf, 0.04], [doorHalf, 2.68], [-doorHalf, 2.68]]] : null;
+      const holes = i === 0 ? [[[-doorHalf, 0.02], [doorHalf, 0.02], [doorHalf, 2.68], [-doorHalf, 2.68]]] : null;
       const mats = key && shared[key];
       const m = card(pts, paint, { pxPerUnit: kind === 'map' || kind === 'rocket' ? 92 : 64, holes, ...(mats ? { materials: mats } : {}) });
       if (key && !mats && i !== 0) shared[key] = m.material;
       const [x, z] = at(ang(i), rin); put(m, x, y0, z, facing(ang(i)));
     });
-    tasks.push(() => put(card(ring(rin + 0.1, 56), paintFloor, { pxPerUnit: 60 }), CC[0], y0 + 0.04, CC[1], 0, -Math.PI / 2, 0.16));
+    tasks.push(() => {
+      put(card(ring(vR + 0.06, 56), paintFloor, { pxPerUnit: 72, back: 'kraft' }), 0, 0, 0, 0, -Math.PI / 2, 0.1);
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(doorHalf * 2 + 0.1, 2.7), new THREE.MeshBasicMaterial({ color: '#f7e5ba' }));
+      door.rotation.y = Math.PI; door.position.set(0, 1.35, exitZ + 0.45); group.add(door);
+      put(card(rectC(1.4, 0.38), (P) => { P.fill('#24453e'); P.draw((g) => text(g, '캠퍼스로', 0, 0, 0.18, '#ffffff')); }, { pxPerUnit: 120 }), 0, 2.92, rin - 0.06, Math.PI, 0, 0.1);
+    });
     tasks.push(() => put(card(ring(rin + 0.1, 56), paintCeiling, { pxPerUnit: 60, holes: [ring(1.5, 40)] }), CC[0], y0 + G, CC[1], 0, Math.PI / 2, 0.5));
     tasks.push(() => put(card(ring(rin + 0.1, 48), paintSkylight, { pxPerUnit: 40 }), CC[0], y0 + TOP - 0.02, CC[1], 0, Math.PI / 2, 0.75));
     tasks.push(() => { const m0 = card(P2.shape.rect(2 * 1.62 * Math.tan(Math.PI / 12) + 0.02, 0.95), paintRail, { pxPerUnit: 60 }), mats = m0.material;
@@ -233,30 +230,16 @@ export function createMainLobby(H, { CC, R, n = 12, face = Math.PI / 4, y0, G = 
     // 로비 학생 둘
     if (student) tasks.push(() => { const rr = P2.rng(515); for (const { p, yaw } of PEOPLE) { const [pts, paint] = student(rr); put(card(pts, paint, { pxPerUnit: 60, back: 'mirror', folds: ['bottom'] }), p[0], y0 + 0.04, p[1], yaw, 0, 0.18); } });
   };
-  let built = false, building = false, wasIn = false, auto = false, farHidden = false, lifeG = null, compiled = false;
+  let queued = false, ready = false;
   const pump = (budget) => {
     const t0 = performance.now();
     do { const t = tasks.shift(); if (t) t(); } while (tasks.length && performance.now() - t0 < budget);
-    if (!tasks.length) { building = false; built = true; }
+    ready = !tasks.length;
   };
-  const hideFar = (on) => { farHidden = on; for (const h of H.hinges) if (h.far) h.group.visible = !on; lifeG = lifeG || H.scene.getObjectByName('life'); if (lifeG) lifeG.visible = !on; };
-  function update() {
-    const hp = H.hero && H.hero.group.position; if (!hp) return;
-    const P = window.__papercraft, dH = Math.hypot(hp.x - CC[0], hp.z - CC[1]);
-    if (!built && !building && dH < 26) { building = true; queue(); }
-    if (building) pump(dH < ap + 1 ? 1e9 : 7);                               // 이미 들어와 있으면(순간 이동 등) 한 번에 마저
-    if (built && !compiled && H.renderer.compileAsync) { compiled = true; group.visible = true; H.renderer.compileAsync(group, H.camera, H.scene).catch(() => {}); group.visible = false; }
-    const fp = !!(P && P.fp), cam = H.camera.position, dC = Math.hypot(cam.x - CC[0], cam.z - CC[1]);
-    const open = !drum || drum.p > 0.98;                                      // 책이 접히는 중이면 감춘다(로비는 경첩이 아니라서)
-    group.visible = built && open && (fp ? dC < rin + 10 : dH < 10);
-    const camIn = group.visible && dC < rin && cam.y > y0 && cam.y < y0 + TOP;
-    if (camIn !== farHidden) hideFar(camIn);
-    // 들어가면 바로 안이 보이게: 위에서 보기 중이면 문 안으로 들어서는 순간 1인칭, 걸어 나오면 다시 위에서 보기
-    if (P && P.firstPerson) {
-      if (!wasIn && dH < rin - 0.7) { wasIn = true; if (!fp) { auto = true; P.firstPerson(true); } }
-      else if (wasIn && dH > ap + 0.6) { wasIn = false; if (auto && P.fp) P.firstPerson(false); auto = false; }
-    }
+  function prepare() {
+    if (!queued) { queued = true; queue(); }
+    if (!ready) pump(5);
+    return ready;
   }
-  function reset() { wasIn = false; auto = false; group.visible = false; if (farHidden) hideFar(false); }
-  return { group, update, reset, inside: (x, z) => Math.hypot(x - CC[0], z - CC[1]) < rin, get built() { return built; }, get tasks() { return tasks.length; }, rin, ap };
+  return { scene, walk, spawnZ, exitZ, exits: (a, b) => crossesDoor(a, b, exit), prepare, get ready() { return ready; } };
 }
