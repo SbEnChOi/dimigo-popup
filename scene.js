@@ -33,6 +33,7 @@ import { SITE } from './site.js';
 import * as K from './pieces.js';
 import { buildTerrain, drapeSheet, natural, lift, terrace, polyDist } from './terrain.js';
 import { makeStudentDoll } from './hero-doll.js';
+import { createMainLobby } from './interior.js';
 const { C } = K;
 
 // ---- 1. 빛과 카메라 -------------------------------------------------------------------------------------------------
@@ -182,7 +183,7 @@ const SHEET = H.printGround(({ g, ppu, X, Z, rnd, washes, torn, bandOf, line, dr
   drifts((x, y) => { if (rnd() < 0.7) { g.strokeStyle = P2.rgba(rnd() < 0.5 ? '#9fb46a' : '#d9e2a8', 0.7); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + 1.5, y - 3); g.stroke(); }
     else { g.fillStyle = rnd() < 0.7 ? '#f2d24a' : '#ffffff'; g.beginPath(); g.arc(x, y, 1.4, 0, 7); g.fill(); } });
 }, { ppu: 15 });
-drapeSheet(H.THREE, SHEET, T);
+drapeSheet(H.THREE, SHEET, T, 0.6, { fine: { x0: H.walkArea.x0 - 6, x1: H.walkArea.x1 + 6, z0: H.walkArea.z0 - 6, z1: H.walkArea.z1 + 6 }, coarse: 2.0 });   // 판 바깥(약 430 x 425: 9:16·초광각 화면까지 덮는다)은 성글게
 
 // 비탈 위 놓기: harness의 popup은 땅(y=0)에 경첩을 둔다. 놓은 뒤 경첩 묶음을 그 자리 땅 높이로 올린다.
 const popup = (pts, paint, o = {}) => { const { y, ...rest } = o; const h = H.popup(pts, paint, { res: RES, ...rest }); if (!o.parent) h.group.position.y += (y ?? gy(o.x ?? 0, o.z ?? 0)); return h; };
@@ -194,8 +195,8 @@ walk.block((x, z) => T.steep(x, z) > 0.75);
 const F = 1.35, BASE = 0.5;                        // 층 높이·받침(장면 단위): 1 unit = 2.5 m라 한 층 약 3.4 m
 const hOf = (floors) => BASE + floors * F + 0.5;
 /** prismFold를 지도 좌표 그대로 놓는다: fp[0]→fp[1]이 정면(카메라 쪽 면), 나머지는 그 뒤. */
-function prism(fp, { h, y, paints, roof = 'flat', roofH = 1, res = 0.9, name = '' }) {
-  const [a, b] = fp, node = prismFold(fp, { h, roof, roofH, paper: H.paper, seed: 31 + FOOT.length * 13, paints, print: H.cardOpts(a[0], a[1], 1, null, res) });
+function prism(fp, { h, y, paints, roof = 'flat', roofH = 1, res = 0.9, name = '', holes = {} }) {
+  const [a, b] = fp, node = prismFold(fp, { h, roof, roofH, holes, paper: H.paper, seed: 31 + FOOT.length * 13, paints, print: H.cardOpts(a[0], a[1], 1, null, res) });
   const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);   // 로컬 x(정면) → 세계 a→b
   const hd = popup(null, null, { node, height: h, x: mx, z: mz, yaw, y, level: true });
   hd.group.name = name; FOOT.push(fp); return hd;
@@ -216,9 +217,13 @@ function mainHall() {
     { h, y, paints: { wall: [glassWall, endWall, glassWall, endWall], roof }, name: '본관 북쪽 날개' });
   // 원통 코어: 두 날개 안쪽 모서리에 걸친 원기둥, 날개보다 한 층 높다. 첫 변이 카메라(남동) 쪽
   const drum = K.paintDrum({ floors, F, base: BASE }), cc = CC, R = CR, dir = DIR, ex = EX[0], ez = EX[1], s0 = S0, low = LOW;
-  prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
-  // 현관: 코어 앞(남동쪽), 금빛 기둥 + 청동 차양
-  popup(...K.entrance(), { x: ex, z: ez, yaw: Math.PI * 0.25, y, scale: 1.9 });
+  const side = 2 * R * Math.sin(Math.PI / 16), doorway = 0.79;
+  const core = prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, holes: { 0: [[[side / 2 - doorway, 0.03], [side / 2 + doorway, 0.03], [side / 2 + doorway, 2.7], [side / 2 - doorway, 2.7]]] }, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
+  // 로비는 경첩이 아닌 독립 공간. 원통(9.1) 안에 천창(TOP 7.45)을 둔다.
+  const lobby = createMainLobby(H, { CC, R: CR, n: 16, face: Math.PI / 4, y0: MAIN_Y, G: 4.55, TOP: 7.45, drum: core, student: K.student });
+  H.onFrame(lobby.update); H.onRestart(lobby.reset);
+  // 현관: 코어 앞(남동쪽), 금빛 기둥 + 청동 차양. 문 그림도 뚫어 실제 공간을 가리지 않는다.
+  popup(...K.entrance(), { x: ex, z: ez, yaw: Math.PI * 0.25, y, scale: 1.9, holes: [[[-0.70, 0.02], [0.70, 0.02], [0.70, 0.94], [-0.70, 0.94]]] });
   // 화강암 계단: 현관에서 남동쪽 광장으로 내려가는 디딤판 카드(땅은 같은 기울기의 경사로라 걷기도 된다)
   for (let k = 0; k < STEPS; k++) {
     const sx = s0[0] + dir[0] * RUN * (k + 0.5), sz = s0[1] + dir[1] * RUN * (k + 0.5), sy = MAIN_Y + (LOW_Y - MAIN_Y) * (k + 0.5) / STEPS;
@@ -446,6 +451,15 @@ function buildWorld() {
 
   // 8. 살아 있는 학교
   const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: H.heroHeight, seed: 23, wind: [0.8, 0.35], groundAt: gy });
+  // [성능] 걷는 곳에서 먼 조각(동네·뒷산, 렌즈가 흐리게 보는 곳)은 그림자를 드리우지 않는다: 그림자 패스 그리기 호출이 절반 이하로.
+  //        종이 인쇄의 접힘선 그늘(contact)은 그대로 남아 땅에 붙어 보인다.
+  { const A = H.walkArea, M = 14;
+    // 먼 카드는 앞면만 그린다: 두께 띠(옆면)와 크라프트 뒷면은 흐린 먼 곳에서 1~2 px라 안 보이는데 그리기 호출은 카드마다 3번 → 1번.
+    //   (양면 인쇄된 십자 나무의 뒷면은 그대로: 옆에서 보면 보이는 면이다)
+    const trim = (o) => { const g = o.geometry, M2 = o.material; if (!Array.isArray(M2) || !g.groups.length) return;
+      const mirror = M2[2] && M2[0] && M2[2].map && M2[0].map && M2[2].map.image === M2[0].map.image;
+      g.groups = g.groups.filter((q) => q.materialIndex === 0 || (q.materialIndex === 2 && mirror)); };
+    for (const h of H.hinges) { const { x, z } = h.group.position; if (x > A.x0 - M && x < A.x1 + M && z > A.z0 - M && z < A.z1 + M) continue; h.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; trim(o); } }); h.far = true; } }
   life.fallers({ count: 320, cut: 'petal', colors: ['#f8d0da', '#f6c0ce', '#fff0f3', '#f2b0c2'], size: [0.07, 0.11], fall: [0.25, 0.45], sway: 0.8, tumble: 1.6, land: 6 });
   life.flock({ size: 6, height: 9.0, colors: ['#3a3440', '#f2efe8'] });
   for (const [h, behaviour] of LIFE) life.critter(h.group, { behaviour, hero: H.hero.group.position, walk: H.walk, roam: 1.2 });

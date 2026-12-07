@@ -71,12 +71,23 @@ export function buildTerrain({ bounds, res = 0.5, roads = [], pads = [], step = 
 }
 
 /** 인쇄된 땅 판(harness의 평평한 sheet)을 지형 모양으로 휜다: 같은 인쇄, 세분한 평면. */
-export function drapeSheet(THREE, sheet, T, seg = 0.6) {
-  const b = T.bounds, gw = b.x1 - b.x0, gd = b.z1 - b.z0, sx = Math.round(gw / seg), sz = Math.round(gd / seg);
-  const geo = new THREE.PlaneGeometry(gw, gd, sx, sz), pos = geo.attributes.position, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-  for (let k = 0; k < pos.count; k++) { const lx = pos.getX(k), ly = pos.getY(k); pos.setZ(k, T.at(cx + lx, cz - ly)); }   // rotation.x = -PI/2: local z = world y, local y = -world z
-  geo.computeVertexNormals();
+export function drapeSheet(THREE, sheet, T, seg = 0.6, { fine = null, coarse = 1.2 } = {}) {
+  // [성능] 걷는 곳(fine 상자) 안은 seg 간격, 밖(멀리 보이는 산·동네)은 coarse 간격. 가로·세로 좌표를 따로 정한 격자라
+  // 간격이 바뀌는 곳에도 틈이 생기지 않는다. 전부 0.6이면 삼각형 약 100만 개 → 약 16만 개.
+  const b = T.bounds, gw = b.x1 - b.x0, gd = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+  const axis = (a0, a1, f0, f1) => { const out = [a0]; let v = a0; while (v < a1 - 1e-6) { const st = (v >= f0 - 1e-6 && v < f1) ? seg : coarse; v = Math.min(a1, v + st); if (v > f0 && out[out.length - 1] < f0 - 1e-6) v = Math.min(v, f0); out.push(v); } return out; };
+  const F = fine || b, xs = axis(b.x0, b.x1, F.x0, F.x1), zs = axis(b.z0, b.z1, F.z0, F.z1), nx = xs.length, nz = zs.length;
+  const PO = new Float32Array(nx * nz * 3), UV = new Float32Array(nx * nz * 2);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {   // PlaneGeometry와 같은 짜임: 로컬 x = 세계 x, 로컬 y = -세계 z, 로컬 z = 높이
+    const k = j * nx + i, x = xs[i], z = zs[j];
+    PO[k * 3] = x - cx; PO[k * 3 + 1] = cz - z; PO[k * 3 + 2] = T.at(x, z); UV[k * 2] = (x - b.x0) / gw; UV[k * 2 + 1] = (b.z1 - z) / gd;
+  }
+  const IX = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b2 = a + nx, c = b2 + 1, d = a + 1; IX[q++] = a; IX[q++] = b2; IX[q++] = d; IX[q++] = b2; IX[q++] = c; IX[q++] = d; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(PO, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); geo.setIndex(new THREE.BufferAttribute(IX, 1));
+  geo.computeVertexNormals(); geo.computeBoundingSphere();
   sheet.geometry.dispose(); sheet.geometry = geo; sheet.position.y = 0;
+  const sx = Math.round(gw / Math.max(seg, coarse)), sz = Math.round(gd / Math.max(seg, coarse));
   // 둘레 치마: 판 가장자리에서 바닥(0)까지 내려오는 띠(가장자리가 화면에 걸려도 허공이 안 보이게)
   const ring = [], N = 4 * Math.max(sx, sz);
   const per = 2 * (gw + gd), pt = (s) => { s = ((s % per) + per) % per; if (s < gw) return [b.x0 + s, b.z1]; s -= gw; if (s < gd) return [b.x1, b.z1 - s]; s -= gd; if (s < gw) return [b.x1 - s, b.z0]; s -= gw; return [b.x0, b.z0 + s]; };

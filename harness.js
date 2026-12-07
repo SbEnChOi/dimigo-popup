@@ -51,6 +51,7 @@ export const MOODS = {
  * keeps the lens on its short side (view.closer brings a tall frame closer: formats.md). H.frame { w, h, aspect, fovY,
  * wide, tall, lat, mag, printScale } describes it.
  * H.onStep(fn): fn(time, dt) every fixed step (fireflies, flicker, a turning wheel): animate on the harness clock.
+ * H.onFrame(fn): fn(time, dt) once per rendered frame, after motion and camera placement.
  * H.onRestart(fn): fn() on restart(), so seeded extras replay too (paper-life: H.onRestart(() => life.reset(H.target))).
  * The hero is a page-level popup (no parent). Anywhere he stands, on the page or on a deck, he rides whatever is under
  * him as the world rises, until he first moves. The camera follows him only once he has moved.
@@ -109,12 +110,13 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   // window. ?ss=2 supersamples (renders at 2x and lets the browser downsample): review captures at the shipped frames'
   // edge smoothness; the live view on a retina screen gets the same from its pixel ratio.
   const SS = Math.max(1, Number(Q.get('ss')) || 1);
+  let DPR_CAP = Number(Q.get('dpr')) || 9;   // [성능] 자동 해상도: 느린 PC에서 프레임이 밀리면 화면 배율을 낮춘다(아래 렌더 루프)
   const pair = (s, re) => { const m = re.exec(String(s ?? '')); return m ? [Number(m[1]), Number(m[2])] : null; };
   const SIZE = pair(Q.get('size'), /^(\d+)x(\d+)$/i) || size;
   const ASPECT = (() => { const p = pair(Q.get('aspect') ?? aspect, /^([\d.]+)\s*[:x/]\s*([\d.]+)$/i); return p ? p[0] / p[1] : typeof aspect === 'number' ? aspect : null; })();
   function frameBox() {   // drawing size (CSS px; times pr = device px), its size on screen (cw x ch) and pixel ratio
     if (SIZE) { const k = Math.min(1, innerWidth / SIZE[0], innerHeight / SIZE[1]); return { w: SIZE[0], h: SIZE[1], cw: SIZE[0] * k, ch: SIZE[1] * k, pr: SS }; }
-    const pr = Math.min(3, Math.min(devicePixelRatio, 1.25) * SS);   // [성능] 2 -> 1.25: 레티나에서 픽셀 수가 2.56배 줄어 후처리 비용이 크게 준다(캡처 ?ss=2는 그대로)
+    const pr = Math.min(3, Math.min(devicePixelRatio, 1.25, DPR_CAP) * SS);   // [성능] 2 -> 1.25: 레티나에서 픽셀 수가 2.56배 줄어 후처리 비용이 크게 준다(캡처 ?ss=2는 그대로)
     if (ASPECT) { const cw = Math.min(innerWidth, innerHeight * ASPECT), ch = cw / ASPECT; return { w: Math.round(cw), h: Math.round(ch), cw, ch, pr }; }
     return { w: innerWidth, h: innerHeight, cw: innerWidth, ch: innerHeight, pr };
   }
@@ -454,7 +456,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   const glowing = (group) => { glowers.push(group); group.traverse((o) => o.userData.setGlow?.(0.35)); };
 
   const H = { THREE, P2, flags, renderer, scene, camera, paper, view, target, walk, hinges, spots, bounds, frame, heroHeight, groundAt, stack, dome,
-    printGround, popup, printed, cardOpts, inFrame, inReach, walkArea, sharpAt, lamp, glowing, hero: null, heroStride: null, stepHooks: [], onStep: (fn) => H.stepHooks.push(fn), restartHooks: [], onRestart: (fn) => H.restartHooks.push(fn), heroTurn: 'yaw', setHero: (h, { stride = null, turn = 'yaw' } = {}) => { H.hero = h; H.heroStride = stride; H.heroTurn = turn; }, start };
+    printGround, popup, printed, cardOpts, inFrame, inReach, walkArea, sharpAt, lamp, glowing, hero: null, heroStride: null, stepHooks: [], onStep: (fn) => H.stepHooks.push(fn), frameHooks: [], onFrame: (fn) => H.frameHooks.push(fn), restartHooks: [], onRestart: (fn) => H.restartHooks.push(fn), heroTurn: 'yaw', setHero: (h, { stride = null, turn = 'yaw' } = {}) => { H.hero = h; H.heroStride = stride; H.heroTurn = turn; }, start };
 
   // ---- start: light, lens, choreography, input, walking, the loop and the capture hook -------------------------------
   function start() {
@@ -465,7 +467,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // camera sees them (a key from behind the camera hides every shadow)
     const lights = paperLights(scene, L);
     PAPER_LIGHT.leak.value.set(L.leak);      // the world's shadow colour (light.leak), more saturated than the ground, never grey (default: a warm ground's day amber; other light: assets/lights.json)
-    enableSoftShadows(lights.key, { softness: L.softness, maxPenumbra: L.maxPenumbra });
+    enableSoftShadows(lights.key, { softness: L.softness, maxPenumbra: L.maxPenumbra, blockerSamples: 8, filterSamples: 12 });   // [성능] 16/24 → 8/12: 그림자 계산이 화면 픽셀마다 40번 → 20번 (점 노이즈는 렌즈 블러가 덮는다)
     const post = new PaperPost(renderer, scene, camera, { haze: '#d8bf8e', hazeStart: 34, hazeEnd: 95, hazeAmount: 0.3, focusBand: 0.3, ramp: 0.3, maxBlur: 18,
       tint: [1.03, 0.985, 0.98], saturation: 0.96, greenDesat: 0.3, exposure: 0.82, contrast: 1.18, vignette: 0.03, ...lens });
     const M = moods[flags.MOOD];
@@ -760,7 +762,8 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     }
     let focusAt = null;            // look() focuses the lens on a point; otherwise it follows the hero
     let focusBlend = 1; const focusFrom = new THREE.Vector3(), _fg = new THREE.Vector3();
-    function render() {
+    function render(dt = 0) {
+      for (const fn of H.frameHooks) fn(time, dt);
       const kd = view.dist / 66;
       if (FP.on) post.focus.set(heroPos.x, FP.eyeY, heroPos.z);
       else if (focusAt) post.focus.copy(focusAt);
@@ -808,7 +811,17 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     }
     if (walkArea && (heroPos.x < walkArea.x0 || heroPos.x > walkArea.x1 || heroPos.z < walkArea.z0 || heroPos.z > walkArea.z1)) console.warn('papercraft: the hero starts outside walkArea: he cannot move');
     let last = performance.now(), auto = true;
-    renderer.setAnimationLoop((now) => { if (!auto) return; step(Math.min(0.05, Math.max(0, (now - last) / 1000))); last = now; render(); }); // dt clamped to [0, 50 ms]
+    // [성능] 자동 해상도: 2초 동안 평균 프레임이 24 ms(약 42 fps)보다 길면 화면 배율을 15 %씩 낮춘다(최저 0.7). 캡처(?size)는 그대로.
+    let perfN = 0, perfT = 0;
+    const perfCheck = (ms) => {
+      if (SIZE || Q.has('dpr') || document.hidden) return;
+      perfN++; perfT += Math.min(ms, 100);
+      if (perfT < 2000) return;
+      const avg = perfT / perfN; perfN = 0; perfT = 0;
+      const cur = renderer.getPixelRatio();
+      if (avg > 24 && cur > 0.72) { DPR_CAP = Math.max(0.7, cur * 0.85); resize(); console.info(`papercraft: ${avg.toFixed(0)} ms/frame → 화면 배율 ${DPR_CAP.toFixed(2)}`); }
+    };
+    renderer.setAnimationLoop((now) => { if (!auto) return; const ms = now - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); step(dt); last = now; render(dt); perfCheck(ms); }); // dt clamped to [0, 50 ms]
     function restart() { // a full reset: hinges flat, the hero back at his start, the camera on its first view
       if (FP.on) setFP(false);
       time = 0; for (const h of hinges) h.reset(0);
