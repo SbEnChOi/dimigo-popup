@@ -17,7 +17,11 @@ test('exit is directional and indoor size does not depend on the exterior footpr
   const exit = { centre: [0, room.exitZ], normal: [0, -1], halfWidth: room.doorHalf, floor: 0 };
   assert.ok(portal.crossesDoor(p(0, room.exitZ - 0.5, 0), p(0, room.exitZ + 0.1, 0), exit));
   assert.ok(!portal.crossesDoor(p(0, room.exitZ + 0.1, 0), p(0, room.exitZ - 0.5, 0), exit));
-  assert.ok(room.floorRadius > 5);
+  assert.ok(room.halfWidth > 6);
+  assert.ok(room.openingRadius / room.halfWidth > 0.55, 'the balcony opening should dominate the atrium');
+  assert.ok(room.stair.frontZ < -room.openingRadius, 'the stairs begin behind the central opening');
+  assert.ok(room.stair.frontZ - room.stair.backZ > 3);
+  assert.ok(room.stair.backZ > room.backZ);
   assert.ok(room.spawnZ < room.exitZ - 0.8);
 });
 test('native indoor DPR ignores the outdoor cap but honours explicit capture size and GPU limits', () => {

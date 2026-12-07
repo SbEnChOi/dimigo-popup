@@ -50,10 +50,10 @@ function rocketMural(P, k, W, ya, yb) {
   const x0 = -W / 2, TW = 3 * W, u0 = x0 - k * W, H2 = yb - ya, U = (f) => u0 + f * TW, V = (f) => ya + f * H2, r = P2.rng(57);
   P.layer((g) => g.fillRect(x0 - 1, ya - 0.06, W + 2, H2 + 0.12), '#2d5f95', { lip: 0.5, depth: 0.4 });
   P.draw((g) => { const gr = g.createLinearGradient(0, yb, 0, ya); gr.addColorStop(0, '#3c7cc2'); gr.addColorStop(1, '#b4d8f2'); g.fillStyle = gr; g.fillRect(x0 - 1, ya, W + 2, H2); });
-  const tx = U(0.33), ty0 = V(0.1), ty1 = V(0.84);
+  const tx = U(0.19), ty0 = V(0.1), ty1 = V(0.84);
   P.layer((g) => { g.fillRect(tx - 0.2, ty0, 0.4, ty1 - ty0); g.fillRect(tx + 0.2, V(0.62), 0.5, 0.08); g.fillRect(tx + 0.2, V(0.44), 0.44, 0.06); g.fillRect(tx - 0.05, ty1, 0.1, 0.35); }, '#76808a', { lip: 0.4, depth: 0.25 });
   P.draw((g) => { g.strokeStyle = '#c3cad0'; g.lineWidth = 0.025; for (let y = ty0; y < ty1 - 0.25; y += 0.3) { g.beginPath(); g.moveTo(tx - 0.16, y); g.lineTo(tx + 0.16, y + 0.3); g.moveTo(tx + 0.16, y); g.lineTo(tx - 0.16, y + 0.3); g.stroke(); } });
-  const rx = U(0.53), rb = V(0.2), rt = V(0.9);
+  const rx = U(0.30), rb = V(0.2), rt = V(0.9);
   P.layer((g) => { g.beginPath(); g.moveTo(rx - 0.2, rb); g.lineTo(rx + 0.2, rb); g.lineTo(rx + 0.2, rt - 0.35); g.quadraticCurveTo(rx + 0.2, rt, rx, rt + 0.05); g.quadraticCurveTo(rx - 0.2, rt, rx - 0.2, rt - 0.35); g.closePath(); g.fill(); }, '#d9823b', { lip: 0.7, depth: 0.4 });
   P.layer((g) => { for (const s of [-1, 1]) { const bx = rx + s * 0.29; g.beginPath(); g.moveTo(bx - 0.08, rb); g.lineTo(bx + 0.08, rb); g.lineTo(bx + 0.08, rt - 0.75); g.lineTo(bx, rt - 0.55); g.lineTo(bx - 0.08, rt - 0.75); g.closePath(); g.fill(); } }, '#f4f2ec', { lip: 0.7, depth: 0.4 });
   const ox = rx + 0.03, oy = rb + 0.3;
@@ -103,8 +103,8 @@ const paintCeiling = (P) => {
   P.fill(IN.ceil); P.felt(0.2);
   P.layer((g) => { for (let x = Math.floor(box.x0); x < box.x1; x += 0.9) for (let y = Math.floor(box.y0); y < box.y1; y += 0.9) if (Math.hypot(x + 0.45, y + 0.45) > 2.5) g.fillRect(x + 0.08, y + 0.08, 0.74, 0.74); }, IN.coffer, { lip: 0.5, depth: 0.25, shadow: 0.7 });
   P.layer((g) => { for (let x = Math.floor(box.x0); x < box.x1; x += 0.9) for (let y = Math.floor(box.y0); y < box.y1; y += 0.9) if (Math.hypot(x + 0.45, y + 0.45) > 2.5) g.fillRect(x + 0.3, y + 0.3, 0.3, 0.3); }, '#fbfaf6', { lip: 0.3, depth: 0.15 });
-  P.layer((g) => { g.beginPath(); g.arc(0, 0, 2.3, 0, 7); g.arc(0, 0, 1.5, 0, 7, true); g.fill('evenodd'); }, IN.ring, { lip: 0.7, depth: 0.5 });
-  P.layer((g) => { g.beginPath(); g.arc(0, 0, 1.85, 0, 7); g.arc(0, 0, 1.5, 0, 7, true); g.fill('evenodd'); }, IN.ringL, { lip: 0.5, depth: 0.3 });
+  const r = LOBBY.openingRadius;
+  P.layer((g) => { g.beginPath(); g.arc(0, 0, r + 0.37, 0, 7); g.arc(0, 0, r, 0, 7, true); g.fill('evenodd'); }, IN.ringL, { lip: 0.5, depth: 0.3 });
 };
 /** 꼭대기 천창(아래에서 봄): 연한 민트 빛 + 둥근 밝은 가운데 + 방사형 틀. */
 const paintSkylight = (P) => {
@@ -116,16 +116,44 @@ const paintSkylight = (P) => {
   P.innerShade('#5a7068', { alpha: 0.12, blurPx: 10 });
   void box;
 };
-/** 2층 난간: 흰 유리판 + 은색 손잡이. */
-const paintRail = (P) => {
-  const { box } = P;
-  P.gradient('#d8e4e6', IN.rail, 0);
-  P.draw((g) => { g.fillStyle = P2.rgba('#ffffff', 0.5); g.beginPath(); g.moveTo(box.x0 + 0.1, box.y0); g.lineTo(box.x0 + 0.35, box.y0); g.lineTo(box.x1 - 0.1, box.y1 - 0.12); g.lineTo(box.x1 - 0.35, box.y1 - 0.12); g.closePath(); g.fill(); });
-  P.layer((g) => g.fillRect(box.x0 - 1, box.y1 - 0.1, box.w + 2, 1), IN.metal, { lip: 0.8, depth: 0.3 });
+// The reverse view has different graphics: flight/eagle to the left, map and emblem to the right.
+const paintEntrance = (w, gHeight, half) => (P) => {
+  P.gradient(IN.wallB, IN.wall, 0);
+  const edge = w / 2 - 0.36, inner = half + 0.36, panelW = edge - inner;
+  P.draw((g) => {
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? -edge : inner, cx = x + panelW / 2;
+      g.fillStyle = side < 0 ? '#c7d9e2' : '#e8edf2'; g.fillRect(x, 0.89, panelW, 2.12);
+      if (side < 0) {
+        g.fillStyle = '#52667c'; g.beginPath(); g.moveTo(cx - 0.1, 1.63);
+        g.lineTo(cx - 1.45, 2.52); g.lineTo(cx - 0.49, 2.25); g.lineTo(cx, 1.99);
+        g.lineTo(cx + 0.57, 2.28); g.lineTo(cx + 1.4, 2.58); g.lineTo(cx + 0.37, 1.86);
+        g.lineTo(cx + 0.26, 1.65); g.lineTo(cx + 0.38, 1.49); g.lineTo(cx - 0.18, 1.45); g.closePath(); g.fill();
+        text(g, '한국디지털미디어고등학교', cx, 1.16, 0.19, '#293e55');
+      } else {
+        g.fillStyle = '#598abc';
+        const shapes = [[-.34, .10, .32, .21],[-.24,-.21,.17,.26],[.07,.11,.24,.18],[.02,-.16,.15,.25],[.35,.15,.4,.22],[.55,-.22,.21,.12]];
+        for (const [u,v,a,b] of shapes) { g.beginPath(); g.ellipse(cx + u * 2.7, 1.87 + v, a * 1.42, b, u, 0, 7); g.fill(); }
+        g.strokeStyle = '#ad3446'; g.lineWidth = 0.027;
+        for (const r of [0.1, 0.17, 0.24]) { g.beginPath(); g.arc(cx, 2.63, r, 0.4, 6.2); g.stroke(); }
+        text(g, 'VISION · MISSION · SERVICE', cx, 1.09, 0.17, '#193d66');
+      }
+    }
+    g.fillStyle = IN.base; g.fillRect(-edge, 0, edge - half, 0.14); g.fillRect(half, 0, edge - half, 0.14);
+  });
+  tallWindows(P, -half * 1.9, half * 1.9, gHeight + 0.24, P.box.y1 - 0.5, 2);
 };
-/** 계단: 흰 디딤판(앞코 회색 선), 챌면, 옆판. */
-const paintTread = (P) => { const { box } = P; P.gradient(IN.stairB, IN.stair, 0); P.felt(0.25); P.draw((g) => { g.fillStyle = '#b9b6ae'; g.fillRect(box.x0, box.y0, box.w, 0.05); }); };
-const paintStairSide = (P) => { P.gradient(IN.stairB, IN.stair, 0); P.felt(0.25); P.innerShade('#5a5650', { alpha: 0.18, blurPx: 8 }); };
+const paintEntryGlass = (P) => {
+  P.gradient('#bdd6dc', '#f5f4d9', 0);
+  P.draw((g) => {
+    const { x0, w, h } = P.box;
+    g.fillStyle = '#b3c9b1'; g.fillRect(x0, 0.48, w, 0.23);
+    g.fillStyle = IN.frame;
+    for (let i = 0; i <= 4; i++) g.fillRect(x0 + i * (w - 0.06) / 4, 0, 0.06, h);
+    for (const y of [0, 0.19, h * 0.76, h - 0.056]) g.fillRect(x0, y, w, 0.056);
+    g.fillStyle = '#eff3eb'; g.fillRect(-0.18, 1.11, 0.12, 0.045); g.fillRect(0.07, 1.11, 0.12, 0.045);
+  });
+};
 /** 조형물: 기울어진 가는 각기둥 두 개, 은색·크림·파랑·분홍·흰 면. */
 function paintFacets(seed) {
   return (P) => {
@@ -135,7 +163,7 @@ function paintFacets(seed) {
     const tris = [];
     for (let j = 0; j < rows; j++) { const y0 = j * h / rows, y1 = (j + 1) * h / rows;
       tris.push([[L(y0), y0], [C(y0, j), y0], [L(y1), y1]], [[C(y0, j), y0], [C(y1, j + 1), y1], [L(y1), y1]], [[C(y0, j), y0], [Rr(y0), y0], [Rr(y1), y1]], [[C(y0, j), y0], [Rr(y1), y1], [C(y1, j + 1), y1]]); }
-    const COL = ['#c3c8ce', '#f3e7b5', '#2f5bd0', '#f2b9b0', '#fbfbf8', '#9aa3ad'], by = COL.map(() => []);
+    const COL = ['#c3c8ce', '#f3e7b5', '#2f5bd0', '#bb906c', '#fbfbf8', '#9aa3ad'], by = COL.map(() => []);
     for (const t of tris) by[Math.floor(r() * COL.length)].push(t);
     by.forEach((list, i) => { if (list.length) P.layer((g) => { for (const t of list) { g.beginPath(); g.moveTo(...t[0]); g.lineTo(...t[1]); g.lineTo(...t[2]); g.closePath(); g.fill(); } }, COL[i], { lip: 0.5, depth: 0.2, shadow: 0.4 }); });
   };
@@ -143,23 +171,25 @@ function paintFacets(seed) {
 const paintPedestal = (word) => (P) => {
   const { box } = P;
   P.gradient('#e4e3df', '#f7f6f2', 0); P.felt(0.25);
-  if (word) P.layer((g) => text(g, word, (box.x0 + box.x1) / 2, box.y0 + box.h * 0.5, 0.2, '#9a2f33', { weight: 600 }), '#9a2f33', { lip: 0.3, depth: 0.15, shadow: 0.4 });
+  if (word) P.layer((g) => text(g, word, (box.x0 + box.x1) / 2, box.y0 + box.h * 0.5, 0.12, '#9a2f33', { weight: 600 }), '#9a2f33', { lip: 0.3, depth: 0.15, shadow: 0.4 });
   P.innerShade('#5a5650', { alpha: 0.15, blurPx: 6 });
 };
 
 // ---- 로비 ----------------------------------------------------------------------------------------------------------
-export function createMainLobby(H, student) {
-  const { THREE } = H, { floorRadius: rin, ceiling: TOP, gallery: G, doorHalf, spawnZ, exitZ } = LOBBY;
-  const CC = [0, 0], y0 = 0, n = 12, face = Math.PI / 2, side = 2 * rin * Math.tan(Math.PI / n) + 0.025;
+export function createMainLobby(H) {
+  const { THREE } = H, { halfWidth: W, frontZ, backZ, ceiling: TOP, gallery: G, openingRadius: R, doorHalf, doorHeight, spawnZ, exitZ, stair: ST } = LOBBY;
+  const depth = frontZ - backZ, midZ = (frontZ + backZ) / 2;
+  // Underside cards rotate +90° around X, mapping local Y to world +Z.
+  const slab = [[-W, backZ], [W, backZ], [W, frontZ], [-W, frontZ]];
+  const stairwell = [[ST.x - ST.width / 2 - 0.1, ST.backZ], [ST.x + ST.width / 2 + 0.1, ST.backZ],
+    [ST.x + ST.width / 2 + 0.1, ST.frontZ], [ST.x - ST.width / 2 - 0.1, ST.frontZ]];
   const scene = new THREE.Scene(); scene.name = 'main lobby'; scene.background = new THREE.Color('#e2d9cc');
   scene.add(new THREE.HemisphereLight('#fbfaff', '#a99b8c', 1.26));
   const sun = new THREE.DirectionalLight('#fff3d6', 1.15); sun.position.set(2, TOP + 2, 1); scene.add(sun);
   const group = new THREE.Group(); scene.add(group);
   const walk = new WalkField({ step: 0.36, radius: 0.27 });
   const exit = { centre: [0, exitZ], normal: [0, -1], halfWidth: doorHalf - walk.radius, floor: 0 };
-  const ang = (i) => face - i * 2 * Math.PI / n;                         // 면 i의 바깥 방향
-  const at = (a, r) => [CC[0] + Math.cos(a) * r, CC[1] + Math.sin(a) * r];
-  const facing = (a) => Math.atan2(-Math.cos(a), -Math.sin(a));             // 카드 앞면(+z)이 방 가운데를 보게
+  const facing = (a) => Math.atan2(-Math.cos(a), -Math.sin(a));
   let seed = 9000;
   const card = (pts, paint, o = {}) => makeCard(pts, { paint, paper: H.paper, thickness: 0.06, edgeWidth: 0.035, pxPerUnit: 64, back: 'mirror', folds: [], effects: 1, seed: seed++, ...o });
   const lit = (obj, k) => obj.traverse((m) => { if (!m.isMesh) return; m.castShadow = false; m.receiveShadow = false;
@@ -169,66 +199,88 @@ export function createMainLobby(H, student) {
     const [a, b] = fp; return put(node, (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0]), 0, k); };
   const circleW = (cx, cz, r, m, f) => Array.from({ length: m }, (_, i) => { const a = f + Math.PI / m - i / m * Math.PI * 2; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
 
-  // 사진의 방향: 현관(면 0)에서 들어와 보면 왼쪽(면 8~10) 세계지도, 오른쪽(면 2~4) 로켓, 뒤(면 5~7) 계단과 창.
-  const KIND = { 0: ['entry'], 1: ['window'], 11: ['window'], 2: ['rocket', 2], 3: ['rocket', 1], 4: ['rocket', 0], 5: ['door'], 6: ['back'], 7: ['door'], 8: ['map', 2], 9: ['map', 1], 10: ['map', 0] };
-  const ST = { a0: -175 * Math.PI / 180, a1: -95 * Math.PI / 180, r1: rin - 1.05, steps: 12 };   // 뒤 벽을 따라 2층으로 오르는 흰 계단
-  const inStairs = (x, z, m = 0) => { const dx = x - CC[0], dz = z - CC[1], r = Math.hypot(dx, dz), a = Math.atan2(dz, dx); return r > ST.r1 - m && r < rin + 0.2 && a > ST.a0 - m / r && a < ST.a1 + m / r; };
-
-  // The only walkable gap is the exit. Keep the entrance landing beyond the crossing plane.
-  const vR = rin / Math.cos(Math.PI / n);
-  for (let i = 1; i < n; i++) { const [ax, az] = at(ang(i) + Math.PI / n, vR), [bx, bz] = at(ang(i) - Math.PI / n, vR); walk.wall(ax, az, bx, bz, { r: 0.08, name: 'lobby wall' }); }
-  walk.block((x, z) => {
-    if (z > rin - 0.04) return Math.abs(x) >= doorHalf || z > exitZ + 0.7;
-    return Math.hypot(x, z) > vR || inStairs(x, z);
-  });
+  // +Z is the glazed entrance; -Z is the stair bay. Both photos look through the same plinth.
+  walk.block((x, z) => Math.abs(x) >= W || z <= backZ || z >= exitZ + 0.7 ||
+    (z >= frontZ - 0.05 && Math.abs(x) >= doorHalf) ||
+    (Math.abs(x - ST.x) < ST.width / 2 && z >= ST.backZ && z <= ST.frontZ));
   walk.solid(0, 0, 1.05);
-  const PEOPLE = [[3.5, 142, 0.2], [3.8, -23, -0.3]].map(([r, deg, turn]) => { const a = deg * Math.PI / 180, p = at(a, r); walk.solid(p[0], p[1], 0.3); return { p, yaw: facing(a) + Math.PI + turn }; });
+  const plants = [[-1.72, 0.03, 1.02], [1.68, -0.09, 0.74]];
+  for (const [x, z] of plants) walk.solid(x, z, 0.27);
 
-  // ---- 종이(가까이 왔을 때, 나눠서 인쇄)
   const tasks = [];
   const queue = () => {
-    const shared = {};
-    for (let i = 0; i < n; i++) tasks.push(() => {
-      const [kind, k = 0] = KIND[i] || ['window'], key = kind === 'map' || kind === 'rocket' ? null : kind;
-      const pts = P2.shape.rect(side, TOP), paint = paintLining({ kind, k, W: side, TOP, G });
-      const holes = i === 0 ? [[[-doorHalf, 0.02], [doorHalf, 0.02], [doorHalf, 2.68], [-doorHalf, 2.68]]] : null;
-      const mats = key && shared[key];
-      const m = card(pts, paint, { pxPerUnit: kind === 'map' || kind === 'rocket' ? 92 : 64, holes, ...(mats ? { materials: mats } : {}) });
-      if (key && !mats && i !== 0) shared[key] = m.material;
-      const [x, z] = at(ang(i), rin); put(m, x, y0, z, facing(ang(i)));
+    const segment = depth / 3;
+    for (const side of [-1, 1]) for (let k = 0; k < 3; k++) tasks.push(() => {
+      const z = midZ + side * (k - 1) * segment, kind = side < 0 ? 'map' : 'rocket';
+      put(card(P2.shape.rect(segment + 0.008, TOP), paintLining({ kind, k, W: segment, TOP, G }), { pxPerUnit: 128 }), side * W, 0, z, -side * Math.PI / 2);
     });
     tasks.push(() => {
-      put(card(ring(vR + 0.06, 56), paintFloor, { pxPerUnit: 72, back: 'kraft' }), 0, 0, 0, 0, -Math.PI / 2, 0.1);
-      const door = new THREE.Mesh(new THREE.PlaneGeometry(doorHalf * 2 + 0.1, 2.7), new THREE.MeshBasicMaterial({ color: '#f7e5ba' }));
-      door.rotation.y = Math.PI; door.position.set(0, 1.35, exitZ + 0.45); group.add(door);
-      put(card(rectC(1.4, 0.38), (P) => { P.fill('#24453e'); P.draw((g) => text(g, '캠퍼스로', 0, 0, 0.18, '#ffffff')); }, { pxPerUnit: 120 }), 0, 2.92, rin - 0.06, Math.PI, 0, 0.1);
+      const w = 2 * W, paint = paintLining({ kind: 'back', W: w, TOP, G });
+      put(card(P2.shape.rect(w, TOP), (P) => { paint(P); tallWindows(P, -2.2, 2.2, 0.9, TOP - 0.6); }, { pxPerUnit: 104 }), 0, 0, backZ);
     });
-    tasks.push(() => put(card(ring(rin + 0.1, 56), paintCeiling, { pxPerUnit: 60, holes: [ring(1.5, 40)] }), CC[0], y0 + G, CC[1], 0, Math.PI / 2, 0.5));
-    tasks.push(() => put(card(ring(rin + 0.1, 48), paintSkylight, { pxPerUnit: 40 }), CC[0], y0 + TOP - 0.02, CC[1], 0, Math.PI / 2, 0.75));
-    tasks.push(() => { const m0 = card(P2.shape.rect(2 * 1.62 * Math.tan(Math.PI / 12) + 0.02, 0.95), paintRail, { pxPerUnit: 60 }), mats = m0.material;
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, [x, z] = at(a, 1.62), m = i ? card(P2.shape.rect(2 * 1.62 * Math.tan(Math.PI / 12) + 0.02, 0.95), null, { materials: mats }) : m0; put(m, x, y0 + G, z, facing(a), 0, 0.3); } });
-    // 계단: 디딤판·챌면은 한 장씩만 인쇄해 찍는다. 안쪽 옆판은 키 큰 한 장을 잘라 찍는다(무늬는 그대로).
     tasks.push(() => {
-      const da = (ST.a1 - ST.a0) / ST.steps, rm = (ST.r1 + rin) / 2, wr = rin - ST.r1, dt = rm * da, rise = G / ST.steps;
-      const tread = card(rectC(wr, dt + 0.02), paintTread, { pxPerUnit: 70, thickness: 0.08 }), riser = card(P2.shape.rect(wr, rise), paintStairSide, { pxPerUnit: 60 });
-      const sideTall = card(P2.shape.rect(dt + 0.03, G), paintStairSide, { pxPerUnit: 50 });
-      for (let s = 0; s < ST.steps; s++) {
-        const a = ST.a0 + (s + 0.5) * da, hTop = (s + 1) * rise, [x, z] = at(a, rm);
-        put(s ? card(rectC(wr, dt + 0.02), null, { materials: tread.material, thickness: 0.08 }) : tread, x, y0 + hTop, z, -a, -Math.PI / 2, 0.2);
-        const [rx2, rz2] = at(a - da / 2, rm); put(s ? card(P2.shape.rect(wr, rise), null, { materials: riser.material }) : riser, rx2, y0 + hTop - rise, rz2, Math.atan2(Math.sin(a), -Math.cos(a)), 0, 0.2);
-        const [sx, sz] = at(a, ST.r1); put(s ? card(P2.shape.rect(dt + 0.03, G), null, { materials: sideTall.material, geomPts: P2.shape.rect(dt + 0.03, hTop) }) : card(P2.shape.rect(dt + 0.03, G), null, { materials: sideTall.material, geomPts: P2.shape.rect(dt + 0.03, hTop) }), sx, y0, sz, facing(a), 0, 0.2);
+      const holes = [[[-doorHalf, 0.02], [doorHalf, 0.02], [doorHalf, doorHeight], [-doorHalf, doorHeight]]];
+      put(card(P2.shape.rect(2 * W, TOP), paintEntrance(2 * W, G, doorHalf), { holes, pxPerUnit: 126 }), 0, 0, frontZ, Math.PI);
+      put(card(P2.shape.rect(2 * doorHalf + 0.12, doorHeight), paintEntryGlass, { pxPerUnit: 108 }), 0, 0, exitZ + 0.43, Math.PI, 0, 0.46);
+      put(card(rectC(1.2, 0.28), (P) => { P.fill('#24453e'); P.draw((g) => text(g, '캠퍼스로', 0, 0, 0.15, '#ffffff')); }, { pxPerUnit: 120 }), 0, doorHeight + 0.19, frontZ - 0.07, Math.PI, 0, 0.1);
+    });
+    tasks.push(() => put(card([[-W, -exitZ - 0.75], [W, -exitZ - 0.75], [W, -backZ], [-W, -backZ]], paintFloor, { pxPerUnit: 90, back: 'kraft' }), 0, 0, 0, 0, -Math.PI / 2, 0.1));
+    tasks.push(() => put(card(slab, paintCeiling, { pxPerUnit: 90, holes: [ring(R, 72), stairwell] }), 0, G, 0, 0, Math.PI / 2, 0.30));
+    tasks.push(() => put(card(slab, paintSkylight, { pxPerUnit: 68, back: 'kraft' }), 0, TOP - 0.02, 0, 0, Math.PI / 2, 0.40));
+    tasks.push(() => {
+      const fascia = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.015, R - 0.015, 0.34, 72, 1, true), new THREE.MeshStandardMaterial({ color: IN.ring, side: THREE.BackSide }));
+      fascia.position.y = G + 0.12; group.add(fascia);
+      const rail = new THREE.MeshStandardMaterial({ color: IN.rail });
+      for (const y of [0.43, 0.72, 1.01]) {
+        const bar = new THREE.Mesh(new THREE.TorusGeometry(R, 0.026, 6, 72), rail); bar.rotation.x = -Math.PI / 2; bar.position.y = G + y; group.add(bar);
       }
-      void sideTall;
+      const count = 36, posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.045, 0.75, 0.045), rail, count), m = new THREE.Matrix4();
+      for (let i = 0; i < count; i++) { const a = i * 2 * Math.PI / count; posts.setMatrixAt(i, m.makeTranslation(R * Math.cos(a), G + 0.66, R * Math.sin(a))); }
+      group.add(posts);
     });
-    // 조형물: 둥근 흰 받침(현관 쪽 세 면에 붉은 글씨) + 기울어진 각기둥 둘
-    tasks.push(() => { const fp = circleW(CC[0], CC[1], 1.0, 8, face), words = { 7: 'Vision', 0: 'Passion', 1: 'Service' };
-      fold(fp, { h: 0.75, roof: 'flat', paints: { wall: Array.from({ length: 8 }, (_, i) => paintPedestal(words[i])), roof: paintPedestal(null) } }, y0, 0.25); });
-    tasks.push(() => { const lat = [-Math.sin(face), Math.cos(face)];
-      for (const [h, w, s, lean, sd] of [[3.5, 0.78, 0.22, 0.06, 11], [2.9, 0.62, -0.26, -0.07, 23]]) {
-        const node = crossCard([[-w / 2, 0], [w / 2, 0], [w * 0.12, h], [-w * 0.12, h]], { paint: paintFacets(sd), paper: H.paper, thickness: 0.05, edgeWidth: 0.03, pxPerUnit: 80, seed: seed++ });
-        const g = put(node, CC[0] + lat[0] * s, y0 + 0.75, CC[1] + lat[1] * s, facing(face) + 0.4, 0, 0.22); node.rotation.z = lean; } });
-    // 로비 학생 둘
-    if (student) tasks.push(() => { const rr = P2.rng(515); for (const { p, yaw } of PEOPLE) { const [pts, paint] = student(rr); put(card(pts, paint, { pxPerUnit: 60, back: 'mirror', folds: ['bottom'] }), p[0], y0 + 0.04, p[1], yaw, 0, 0.18); } });
+    tasks.push(() => {
+      const run = (ST.frontZ - ST.backZ) / ST.steps, rise = G / ST.steps;
+      const material = new THREE.MeshStandardMaterial({ color: '#e8e5dd', roughness: 0.85 });
+      const stairs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, ST.steps), m = new THREE.Matrix4();
+      for (let i = 0; i < ST.steps; i++) {
+        const h = (i + 1) * rise, z = ST.frontZ - (i + 0.5) * run;
+        stairs.setMatrixAt(i, m.makeScale(ST.width, h, run + 0.01).setPosition(ST.x, h / 2, z));
+      }
+      group.add(stairs);
+      const rail = new THREE.MeshStandardMaterial({ color: IN.metal });
+      for (const x of [ST.x - ST.width / 2, ST.x + ST.width / 2]) {
+        const a = new THREE.Vector3(x, 0.9, ST.frontZ), b = new THREE.Vector3(x, G + 0.9, ST.backZ), d = b.clone().sub(a);
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, d.length(), 6), rail);
+        bar.position.copy(a).lerp(b, 0.5); bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); group.add(bar);
+        const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 6), rail, 7);
+        for (let i = 0; i < 7; i++) posts.setMatrixAt(i, m.makeTranslation(x, 0.45 + G * i / 6, ST.frontZ + (ST.backZ - ST.frontZ) * i / 6));
+        group.add(posts);
+      }
+    });
+    tasks.push(() => {
+      const fp = circleW(0, 0, 1, 12, Math.PI / 2), words = { 11: 'Vision', 0: 'Passion', 1: 'Service' };
+      fold(fp, { h: 0.39, roof: 'flat', paints: { wall: Array.from({ length: 12 }, (_, i) => paintPedestal(words[i])), roof: paintPedestal(null) } }, 0, 0.22);
+    });
+    tasks.push(() => {
+      for (const [h, w, x, lean, sd] of [[4.3, 0.7, -0.33, 0.08, 11], [3.35, 0.59, 0.31, -0.1, 23]]) {
+        const node = crossCard([[-w / 2, 0], [w / 2, 0], [w * 0.065, h], [-w * 0.065, h]], { paint: paintFacets(sd), paper: H.paper, thickness: 0.05, edgeWidth: 0.03, pxPerUnit: 120, seed: seed++ });
+        put(node, x, 0.39, 0, -0.15, 0, 0.19); node.rotation.z = lean;
+      }
+    });
+    tasks.push(() => {
+      const potGeo = new THREE.CylinderGeometry(0.24, 0.16, 0.32, 10), potMat = new THREE.MeshStandardMaterial({ color: '#3d3534' });
+      const leafGeo = new THREE.IcosahedronGeometry(1, 0), leaves = new THREE.MeshStandardMaterial({ color: '#42644b' }), r = P2.rng(81);
+      for (const [x, z, h] of plants) {
+        const pot = new THREE.Mesh(potGeo, potMat); pot.position.set(x, 0.16, z); group.add(pot);
+        const tuft = new THREE.InstancedMesh(leafGeo, leaves, 18), leaf = new THREE.Object3D();
+        for (let i = 0; i < tuft.count; i++) {
+          const a = i * 2.4, d = 0.035 + r() * 0.24;
+          leaf.position.set(x + Math.cos(a) * d, 0.35 + r() * (h - 0.35), z + Math.sin(a) * d);
+          leaf.scale.set(0.078, 0.24, 0.11); leaf.rotation.set(r() - 0.5, a, 0.4 + r()); leaf.updateMatrix(); tuft.setMatrixAt(i, leaf.matrix);
+        }
+        group.add(tuft);
+      }
+    });
   };
   let queued = false, ready = false;
   const pump = (budget) => {

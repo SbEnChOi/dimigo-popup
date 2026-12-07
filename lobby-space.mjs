@@ -1,7 +1,8 @@
-// Temporary proportions until the original photos can be checked. Independent of the campus map.
-const floorRadius = 6.7;
-export const LOBBY = Object.freeze({ floorRadius, ceiling: 8.2, gallery: 4.55, doorHalf: 1.1,
-  exitZ: floorRadius + 0.08, spawnZ: floorRadius - 1.3 });
+// Relative proportions from front/rear reference photos, not surveyed dimensions.
+const frontZ = 6.9;
+export const LOBBY = Object.freeze({ halfWidth: 6.6, frontZ, backZ: -9.8, ceiling: 7.9, gallery: 3.7,
+  openingRadius: 4.25, doorHalf: 1.25, doorHeight: 2.7, exitZ: frontZ + 0.08, spawnZ: frontZ - 1.3,
+  stair: Object.freeze({ x: 0.4, width: 2.4, frontZ: -4.5, backZ: -9.3, steps: 18 }) });
 
 // normal points toward the approach, on either side of the portal. Check the actual segment intersection.
 export function crossesDoor(from, to, { centre: [cx, cz], normal: [nx, nz], halfWidth, floor }) {

@@ -221,7 +221,7 @@ function mainHall() {
   const side = 2 * R * Math.sin(Math.PI / 16), doorway = 0.79;
   const core = prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, holes: { 0: [[[side / 2 - doorway, 0.03], [side / 2 + doorway, 0.03], [side / 2 + doorway, 2.7], [side / 2 - doorway, 2.7]]] }, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
   if (flags.WALK) {
-    const room = createMainLobby(H, K.student), { THREE, renderer } = H;
+    const room = createMainLobby(H), { THREE, renderer } = H;
     const door = { centre: EX, normal: DIR, halfWidth: doorway - 0.12, floor: MAIN_Y };
     const gl = renderer.getContext(), gpuMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
     H.lobby = { enters: (a, b) => crossesDoor(a, b, door), canEnter: () => core.p > 0.98 && room.ready, room,
