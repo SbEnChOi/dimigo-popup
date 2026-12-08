@@ -2,6 +2,7 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard, crossCard, prismFold } from 'papercraft/lib/paperkit-3d.js';
 import { text } from './pieces.js';
+import { paintDollFace, paintDollHair } from './hero-doll.js';
 import { WalkField } from 'papercraft/lib/paper-motion.js';
 import { LOBBY, crossesDoor } from './lobby-space.mjs';
 
@@ -116,6 +117,37 @@ const paintSkylight = (P) => {
   P.innerShade('#5a7068', { alpha: 0.12, blurPx: 10 });
   void box;
 };
+// Two framed alumni grids share one high-density print, with no real alumni data.
+const ALUMNI_W = 1.72, ALUMNI_H = 1.51;
+const paintAlumni = (P) => {
+  P.fill('#635246');
+  P.draw((g) => {
+    const ink = (color) => color;
+    const backgrounds = ['#f0e6d3', '#dce5e1', '#e4ded3', '#e5e7ea'];
+    for (let panel = 0; panel < 2; panel++) {
+      const left = -ALUMNI_W / 2 + 0.022 + panel * 0.855;
+      g.fillStyle = '#e2d9c7'; g.fillRect(left, 0.023, 0.82, 1.465);
+      g.fillStyle = '#b89453'; g.fillRect(left + 0.022, 0.045, 0.776, 1.421);
+      text(g, '졸업생', left + 0.41, 1.362, 0.078, '#35291c');
+      for (let row = 0; row < 5; row++) for (let col = 0; col < 3; col++) {
+        const i = panel * 15 + row * 3 + col, egg = i === 25;
+        const x = left + 0.045 + col * 0.244, y = 1.076 - row * 0.25;
+        g.fillStyle = '#745d3e'; g.fillRect(x, y, 0.234, 0.228);
+        g.fillStyle = backgrounds[i % backgrounds.length]; g.fillRect(x + 0.011, y + 0.047, 0.212, 0.169);
+        g.save(); g.translate(x + 0.117, y + 0.054); g.scale(0.148, 0.148);
+        g.fillStyle = ['#303f55', '#4a4f62', '#39443e'][i % 3]; g.beginPath(); g.ellipse(0, 0.01, 0.49, 0.26, 0, 0, 7); g.fill();
+        paintDollFace(g, ink, ['#f6dfc4', '#dfba9d', '#edcdb0'][i % 3]);
+        g.translate(0, 0.59); g.scale(0.9, 0.9); paintDollHair(g, ink, egg ? '#2a1c16' : ['#32231d', '#47372d', '#292725', '#624839'][i % 4]); g.restore();
+        if (egg) text(g, '최승빈', x + 0.117, y + 0.024, 0.035, '#fff4da', { weight: 750 });
+        else {
+          g.fillStyle = '#d9c491';
+          g.fillRect(x + 0.068, y + 0.021, 0.088 + (i % 3) * 0.01, 0.008);
+        }
+      }
+    }
+  });
+};
+
 // The reverse view has different graphics: flight/eagle to the left, map and emblem to the right.
 const paintEntrance = (w, gHeight, half) => (P) => {
   P.gradient(IN.wallB, IN.wall, 0);
@@ -123,20 +155,33 @@ const paintEntrance = (w, gHeight, half) => (P) => {
   P.draw((g) => {
     for (const side of [-1, 1]) {
       const x = side < 0 ? -edge : inner, cx = x + panelW / 2;
-      g.fillStyle = side < 0 ? '#c7d9e2' : '#e8edf2'; g.fillRect(x, 0.89, panelW, 2.12);
+      g.fillStyle = '#a9aaa3'; g.fillRect(x, 0.73, panelW, 2.4);
+      g.fillStyle = side < 0 ? '#c7d9e2' : '#ece8d9'; g.fillRect(x + 0.03, 1.18, panelW - 0.06, 1.91);
+      for (let i = 0; i < 5; i++) {
+        const cell = panelW / 5, start = x + i * cell;
+        g.fillStyle = ['#8e6b48','#ac8051','#b9965f','#95714c','#bd9860'][i];
+        g.fillRect(start + 0.035, 0.77, cell - 0.07, 0.36);
+        g.fillStyle = '#dbc89d'; g.fillRect(start + 0.14, 0.975, cell - 0.27, 0.013); g.fillRect(start + 0.19, 0.918, cell - 0.37, 0.01);
+      }
       if (side < 0) {
         g.fillStyle = '#52667c'; g.beginPath(); g.moveTo(cx - 0.1, 1.63);
         g.lineTo(cx - 1.45, 2.52); g.lineTo(cx - 0.49, 2.25); g.lineTo(cx, 1.99);
         g.lineTo(cx + 0.57, 2.28); g.lineTo(cx + 1.4, 2.58); g.lineTo(cx + 0.37, 1.86);
         g.lineTo(cx + 0.26, 1.65); g.lineTo(cx + 0.38, 1.49); g.lineTo(cx - 0.18, 1.45); g.closePath(); g.fill();
-        text(g, '한국디지털미디어고등학교', cx, 1.16, 0.19, '#293e55');
+        text(g, '한국디지털미디어고등학교', cx, 1.36, 0.16, '#293e55');
+        for (const sx of [x + 0.1, x + panelW - 0.97]) {
+          g.fillStyle = '#b79562'; g.fillRect(sx, 1.89, 0.87, 0.92);
+          g.fillStyle = '#f0dbb0';
+          for (let i = 0; i < 6; i++) g.fillRect(sx + 0.1, 2.06 + i * 0.1, 0.65 - 0.07 * (i % 3), 0.015);
+        }
       } else {
+        const mapX = x + 1.49;
         g.fillStyle = '#598abc';
         const shapes = [[-.34, .10, .32, .21],[-.24,-.21,.17,.26],[.07,.11,.24,.18],[.02,-.16,.15,.25],[.35,.15,.4,.22],[.55,-.22,.21,.12]];
-        for (const [u,v,a,b] of shapes) { g.beginPath(); g.ellipse(cx + u * 2.7, 1.87 + v, a * 1.42, b, u, 0, 7); g.fill(); }
+        for (const [u,v,a,b] of shapes) { g.beginPath(); g.ellipse(mapX + u * 2.25, 1.96 + v, a * 1.18, b, u, 0, 7); g.fill(); }
         g.strokeStyle = '#ad3446'; g.lineWidth = 0.027;
-        for (const r of [0.1, 0.17, 0.24]) { g.beginPath(); g.arc(cx, 2.63, r, 0.4, 6.2); g.stroke(); }
-        text(g, 'VISION · MISSION · SERVICE', cx, 1.09, 0.17, '#193d66');
+        for (const r of [0.1, 0.17, 0.24]) { g.beginPath(); g.arc(mapX, 2.68, r, 0.4, 6.2); g.stroke(); }
+        text(g, 'VISION · MISSION · SERVICE', mapX, 1.39, 0.14, '#193d66');
       }
     }
     g.fillStyle = IN.base; g.fillRect(-edge, 0, edge - half, 0.14); g.fillRect(half, 0, edge - half, 0.14);
@@ -221,6 +266,9 @@ export function createMainLobby(H) {
     tasks.push(() => {
       const holes = [[[-doorHalf, 0.02], [doorHalf, 0.02], [doorHalf, doorHeight], [-doorHalf, doorHeight]]];
       put(card(P2.shape.rect(2 * W, TOP), paintEntrance(2 * W, G, doorHalf), { holes, pxPerUnit: 126 }), 0, 0, frontZ, Math.PI);
+      const alumni = card(P2.shape.rect(ALUMNI_W, ALUMNI_H), paintAlumni, { thickness: 0.034, edgeWidth: 0.012, pxPerUnit: 550, back: 'kraft' });
+      alumni.name = 'gold alumni gallery';
+      put(alumni, -(W - 0.48 - ALUMNI_W / 2), 1.39, frontZ - 0.065, Math.PI, 0, 0.17);
       put(card(P2.shape.rect(2 * doorHalf + 0.12, doorHeight), paintEntryGlass, { pxPerUnit: 108 }), 0, 0, exitZ + 0.43, Math.PI, 0, 0.46);
       put(card(rectC(1.2, 0.28), (P) => { P.fill('#24453e'); P.draw((g) => text(g, '캠퍼스로', 0, 0, 0.15, '#ffffff')); }, { pxPerUnit: 120 }), 0, doorHeight + 0.19, frontZ - 0.07, Math.PI, 0, 0.1);
     });

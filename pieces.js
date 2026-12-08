@@ -449,14 +449,33 @@ export const paintLogo = (P) => {
   P.fill('#f7f7f4');
   P.layer((g) => { g.lineWidth = R * 0.26; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R * 0.55, 0.5, Math.PI * 1.85); g.stroke(); g.beginPath(); g.arc(cx + R * 0.08, cy, R * 0.18, 0, 7); g.fill(); }, BG.logo, { lip: 0.6, depth: 0.4 });
 };
-/** 본관 현관: 금빛 기둥 둘 + 청동 차양 + 유리문. */
-export function entrance() {
-  return P2.drawnPiece((g, ink) => {
-    g.fillStyle = ink('#3a4e50'); D.rect(g, -0.75, 0, 1.5, 0.95);
-    g.fillStyle = ink(P2.rgba('#cfe0e0', 1), 'print'); D.rect(g, -0.02, 0, 0.04, 0.95); D.rect(g, -0.75, 0.9, 1.5, 0.05);
-    g.fillStyle = ink(BG.gold); D.rect(g, -0.85, 0, 0.14, 1.12, 0.05); D.rect(g, 0.71, 0, 0.14, 1.12, 0.05);
-    g.fillStyle = ink(BG.bronze); D.rect(g, -1.1, 1.08, 2.2, 0.2, 0.03);
-  }, { w: 2.4, h: 1.35, name: 'entrance' });
+/** A single cut-paper surround, with an actual opening aligned to the core. */
+export function entrance(half, head) {
+  const w = half + 0.16, top = head + 0.35;
+  const outline = [[-w, 0], [-half, 0], [-half, head], [half, head], [half, 0], [w, 0], [w, top], [-w, top]];
+  return [outline, (P) => {
+    P.fill('#d4c7a7');
+    P.draw((g) => {
+      g.fillStyle = '#eae5d8'; g.fillRect(-w, head + 0.05, 2 * w, 0.31);
+      g.fillStyle = '#ac9062'; g.fillRect(-w, head + 0.03, 2 * w, 0.04);
+      text(g, '한국디지털미디어고등학교', 0, head + 0.197, 0.098, '#344749');
+    });
+  }];
+}
+
+export function paintEntranceGlass(P) {
+  const { x0, x1, w, h } = P.box;
+  P.gradient('#435f60', '#a6c2bb', 0);
+  P.draw((g) => {
+    g.fillStyle = '#557577'; g.fillRect(x0, h * 0.78, w, h * 0.22);
+    g.fillStyle = '#d4e1c9'; g.fillRect(x0, h * 0.75, w, 0.033);
+    for (const x of [x0 + 0.026, -w * 0.26, 0, w * 0.26, x1 - 0.026]) {
+      g.fillStyle = '#344749'; g.fillRect(x - 0.018, 0, 0.036, h);
+      g.fillStyle = '#d0c8ae'; g.fillRect(x + 0.019, 0, 0.014, h);
+    }
+    g.fillStyle = '#f1e9cf';
+    for (const x of [-0.075, 0.058]) g.fillRect(x, 1.03, 0.017, 0.19);
+  });
 }
 // 신관: 모래색 벽 + 짙은 띠창(층마다 가로로 이어짐), 모서리 원통, 뒤쪽 높은 동은 흰 위층·사각 창 + 짙은 회색 모임지붕.
 export const SG = { wall: '#d6be98', wallL: '#ede3d2', ribbon: '#3e4e5e', ribbonL: '#6a7e90', white: '#f2efe8', roof: '#6b6b6b' };

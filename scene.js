@@ -218,8 +218,8 @@ function mainHall() {
     { h, y, paints: { wall: [glassWall, endWall, glassWall, endWall], roof }, name: '본관 북쪽 날개' });
   // 원통 코어: 두 날개 안쪽 모서리에 걸친 원기둥, 날개보다 한 층 높다. 첫 변이 카메라(남동) 쪽
   const drum = K.paintDrum({ floors, F, base: BASE }), cc = CC, R = CR, dir = DIR, ex = EX[0], ez = EX[1], s0 = S0, low = LOW;
-  const side = 2 * R * Math.sin(Math.PI / 16), doorway = 0.79;
-  const core = prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, holes: { 0: [[[side / 2 - doorway, 0.03], [side / 2 + doorway, 0.03], [side / 2 + doorway, 2.7], [side / 2 - doorway, 2.7]]] }, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
+  const side = 2 * R * Math.sin(Math.PI / 16), doorway = 0.79, head = 2.7;
+  const core = prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, holes: { 0: [[[side / 2 - doorway, 0.03], [side / 2 + doorway, 0.03], [side / 2 + doorway, head], [side / 2 - doorway, head]]] }, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
   if (flags.WALK) {
     const room = createMainLobby(H), { THREE, renderer } = H;
     const door = { centre: EX, normal: DIR, halfWidth: doorway - 0.12, floor: MAIN_Y };
@@ -237,16 +237,21 @@ function mainHall() {
     g.fillStyle = grad; g.fillRect(-32, -32, 64, 64);
     const map = new THREE.CanvasTexture(ink); map.colorSpace = THREE.SRGBColorSpace;
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.46, 2.42), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-    glow.name = 'lobby entrance glow'; glow.position.set(ex - dir[0] * 0.29, MAIN_Y + 1.18, ez - dir[1] * 0.29); glow.rotation.y = Math.PI / 4; glow.visible = false; H.scene.add(glow);
+    glow.name = 'lobby entrance glow'; glow.position.set(ex - dir[0] * 0.68, MAIN_Y + 1.18, ez - dir[1] * 0.68); glow.rotation.y = Math.PI / 4; glow.visible = false; H.scene.add(glow);
     H.onFrame(() => {
       const pos = H.hero.group.position, d = Math.hypot(pos.x - ex, pos.z - ez);
       if (d < 20) room.prepare();
       glow.visible = core.p > 0.98 && d < 8;
-      glow.material.opacity = Math.min(0.95, Math.max(0, (8 - d) / 5));
+      glow.material.opacity = Math.min(0.39, Math.max(0, (8 - d) / 13));
     });
   }
-  // 현관: 코어 앞(남동쪽), 금빛 기둥 + 청동 차양. 문 그림도 뚫어 실제 공간을 가리지 않는다.
-  popup(...K.entrance(), { x: ex, z: ez, yaw: Math.PI * 0.25, y, scale: 1.9, holes: [[[-0.70, 0.02], [0.70, 0.02], [0.70, 0.94], [-0.70, 0.94]]] });
+  // A shallow recess with the glazing behind the crossing plane; no overlapping painted door card at the threshold.
+  const az = Math.PI / 4, arch = K.entrance(doorway, head);
+  const surround = makeCard(arch[0], { paint: arch[1], paper: H.paper, thickness: 0.08, edgeWidth: 0.022, pxPerUnit: 178, seed: 728, folds: [] });
+  const front = popup(null, null, { node: surround, height: head + 0.35, x: ex, z: ez, yaw: az, y, level: true, order: core.order, sight: false });
+  front.group.name = 'main entrance surround';
+  const glass = makeCard(P2.shape.rect(2 * doorway + 0.07, head), { paint: K.paintEntranceGlass, paper: H.paper, thickness: 0.035, edgeWidth: 0, pxPerUnit: 140, seed: 729, folds: [] });
+  popup(null, null, { node: glass, height: head, x: ex - dir[0] * 0.74, z: ez - dir[1] * 0.74, yaw: az, y, level: true, order: core.order, sight: false });
   // 화강암 계단: 현관에서 남동쪽 광장으로 내려가는 디딤판 카드(땅은 같은 기울기의 경사로라 걷기도 된다)
   for (let k = 0; k < STEPS; k++) {
     const sx = s0[0] + dir[0] * RUN * (k + 0.5), sz = s0[1] + dir[1] * RUN * (k + 0.5), sy = MAIN_Y + (LOW_Y - MAIN_Y) * (k + 0.5) / STEPS;

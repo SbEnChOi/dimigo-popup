@@ -2,6 +2,16 @@
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
 import { makeCard } from 'papercraft/lib/paperkit-3d.js';
 import { C, D } from './pieces.js';
+export function paintDollFace(g, ink, skin = '#f6dfc4') {
+  g.fillStyle = ink(skin); D.ell(g, 0, 0.38, 0.36, 0.38);
+  g.fillStyle = ink('#2a1608', 'print'); D.ell(g, -0.12, 0.38, 0.045, 0.055); D.ell(g, 0.12, 0.38, 0.045, 0.055);
+  g.fillStyle = ink('#f08a7a', 'print'); D.ell(g, -0.2, 0.26, 0.07, 0.05); D.ell(g, 0.2, 0.26, 0.07, 0.05);
+  g.fillStyle = ink('#8a3a22', 'print'); g.beginPath(); g.ellipse(0, 0.2, 0.08, 0.045, 0, Math.PI, 2 * Math.PI); g.fill();
+}
+export function paintDollHair(g, ink, c = '#2a1c16') {
+  g.fillStyle = ink(c); D.ell(g, 0, 0.12, 0.4, 0.3); D.rect(g, -0.4, -0.12, 0.1, 0.24, 0.04); D.rect(g, 0.3, -0.12, 0.1, 0.24, 0.04);
+  g.fillStyle = ink(P2.shade(c, 0.25), 'print'); D.ell(g, -0.12, 0.26, 0.12, 0.04, -0.4);
+}
 export function makeStudentDoll(H) {
   const THREE = H.THREE, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const PROFILE = -Math.PI / 2, T = 0.05, GAP = 0.03, SIDE = 0.01;
@@ -39,20 +49,14 @@ export function makeStudentDoll(H) {
   const legs = [-hipX, hipX].map((x, i) => { const hip = new THREE.Group(); hip.position.set(x, 0.95, Z.legs); body.add(hip); const side = legSide(i);
     card(legFront(i), 410 + i, { y: -0.97, parent: hip, name: `leg ${i}` }); card(side, 420 + i, { y: -0.97, z: behind(side, 0), ry: PROFILE, parent: hip, name: `leg ${i} side` }); return hip; });
   // 머리: 웃는 얼굴, 볼 홍조
-  const face = P2.drawnPiece((gg, ink) => {
-    gg.fillStyle = ink(skin); D.ell(gg, 0, 0.38, 0.36, 0.38);
-    gg.fillStyle = ink('#2a1608', 'print'); D.ell(gg, -0.12, 0.38, 0.045, 0.055); D.ell(gg, 0.12, 0.38, 0.045, 0.055);
-    gg.fillStyle = ink('#f08a7a', 'print'); D.ell(gg, -0.2, 0.26, 0.07, 0.05); D.ell(gg, 0.2, 0.26, 0.07, 0.05);
-    gg.strokeStyle = 'rgba(0,0,0,0)'; gg.fillStyle = ink('#8a3a22', 'print'); gg.beginPath(); gg.ellipse(0, 0.2, 0.08, 0.045, 0, Math.PI, 2 * Math.PI); gg.fill();
-  }, { w: 0.8, h: 0.8, name: 'face' });
+  const face = P2.drawnPiece(paintDollFace, { w: 0.8, h: 0.8, name: 'face' });
   card(face, 404, { y: 1.88, z: Z.face, back: plain(hair), name: 'face' });
   const hairY = 2.32, headY = 1.86;
   const headSide = P2.drawnPiece((gg, ink) => { gg.fillStyle = ink(P2.shade(skin, -0.04)); D.ell(gg, 0, 0.38, 0.34, 0.38); gg.fillStyle = ink(hair); D.ell(gg, -0.1, 0.5, 0.3, 0.3);
     gg.fillStyle = ink('#f08a7a', 'print'); D.ell(gg, 0.12, 0.26, 0.06, 0.05); gg.fillStyle = ink('#2a1608', 'print'); D.ell(gg, 0.22, 0.38, 0.03, 0.045); }, { w: 0.85, h: 0.9, name: 'head side' });
   card(headSide, 405, { y: headY, z: behind(headSide, Z.face), ry: PROFILE, name: 'head side', cut: band(band(headSide[0], coatTop + GAP - headY, hairY - GAP - headY), ext(headSide).x1 - 0.42, 9, 0) });
   // 머리카락: 앞머리 있는 단정한 짧은 머리 (모자 자리)
-  const hairPiece = (c) => P2.drawnPiece((gg, ink) => { gg.fillStyle = ink(c); D.ell(gg, 0, 0.12, 0.4, 0.3); D.rect(gg, -0.4, -0.12, 0.1, 0.24, 0.04); D.rect(gg, 0.3, -0.12, 0.1, 0.24, 0.04);
-    gg.fillStyle = ink(P2.shade(c, 0.25), 'print'); D.ell(gg, -0.12, 0.26, 0.12, 0.04, -0.4); }, { w: 1.0, h: 0.75, name: 'hair' });
+  const hairPiece = (c) => P2.drawnPiece((g, ink) => paintDollHair(g, ink, c), { w: 1.0, h: 0.75, name: 'hair' });
   card(hairPiece(hair), 406, { y: hairY, z: Z.hair, name: 'hair' });
   // 팔: 재킷 소매 + 흰 셔츠 소맷부리 + 손
   const armArt = (c, name) => P2.drawnPiece((gg, ink) => { gg.fillStyle = ink(c); D.rect(gg, -0.11, 0.16, 0.22, 0.64, 0.08); gg.fillStyle = ink(shirt); D.rect(gg, -0.1, 0.14, 0.2, 0.06); gg.fillStyle = ink(skin); D.ell(gg, 0, 0.08, 0.09, 0.09); }, { w: 0.3, h: 0.85, name });
