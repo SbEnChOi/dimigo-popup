@@ -39,7 +39,9 @@ const { C } = K;
 
 // ---- 1. 빛과 카메라 -------------------------------------------------------------------------------------------------
 const moods = { ...MOODS,
-  spring: { key: '#ffeedd', ki: 3.1, dir: [-0.75, 0.9, 0.6], fill: '#d8cbe6', fi: 0.85, sky: '#fff4ec', skyG: '#a9b28c', si: 0.5, leak: '#8c6c88', glow: 0.25,
+  dusk: { ...MOODS.dusk, key: '#ff947c', ki: 2.45, dir: [0.76, 0.35, 0.73], fill: '#99a8ff', fi: 1.0, sky: '#a8b6ff', skyG: '#77739d', si: 0.75, glow: 1.65, lamp: 15,
+    post: { ...MOODS.dusk.post, exposure: 0.66, contrast: 1.13, tint: [1.0, 0.98, 1.07], haze: '#c692b3', hazeAmount: 0.31, skyTop: '#7b82bc', skyHorizon: '#e7a4bb', skyCloud: '#f8b4c6' } },
+  spring: { key: '#ffeedd', ki: 3.1, dir: [-0.75, 0.9, 0.6], fill: '#d8cbe6', fi: 0.85, sky: '#fff4ec', skyG: '#a9b28c', si: 0.5, leak: '#8c6c88', glow: 0,
     post: { exposure: 0.84, tint: [1.02, 0.99, 1.0], saturation: 1.02, haze: '#e8d6dc', hazeStart: 30, hazeEnd: 95, hazeAmount: 0.35, vignette: 0.05, vignetteColor: '#5a4058', shadowTint: '#4a3048', greenDesat: 0.15 } },
 };
 const HERO_AT = [-22.0, 38.9];
@@ -197,7 +199,7 @@ const F = 1.35, BASE = 0.5;                        // 층 높이·받침(장면 
 const hOf = (floors) => BASE + floors * F + 0.5;
 /** prismFold를 지도 좌표 그대로 놓는다: fp[0]→fp[1]이 정면(카메라 쪽 면), 나머지는 그 뒤. */
 function prism(fp, { h, y, paints, roof = 'flat', roofH = 1, res = 0.9, name = '', holes = {} }) {
-  const [a, b] = fp, node = prismFold(fp, { h, roof, roofH, holes, paper: H.paper, seed: 31 + FOOT.length * 13, paints, print: H.cardOpts(a[0], a[1], 1, null, res) });
+  const [a, b] = fp, node = prismFold(fp, { h, roof, roofH, holes, paper: H.paper, seed: 31 + FOOT.length * 13, paints, print: { ...H.cardOpts(a[0], a[1], 1, null, res), glowColor: '#ffffff' } });
   const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]);   // 로컬 x(정면) → 세계 a→b
   const hd = popup(null, null, { node, height: h, x: mx, z: mz, yaw, y, level: true });
   hd.group.name = name; FOOT.push(fp); return hd;
@@ -211,15 +213,16 @@ function mainHall() {
   let rnd2; void rnd2;
   const glassWall = K.paintWing({ floors, F, base: BASE }), endWall = K.paintWing({ floors, F, base: BASE, end: true }), roof = K.paintFlatRoof('#d9d4ca');
   // 서쪽 날개: 정면 = 안쪽(동쪽) 긴 면(남→북), 그 뒤로 서쪽
-  prism([[MAIN.wEnd[0] + BW, MAIN.wEnd[1]], [MAIN.corner[0] + BW, MAIN.corner[1]], [MAIN.corner[0], MAIN.corner[1]], [MAIN.wEnd[0], MAIN.wEnd[1]]],
+  const west = prism([[MAIN.wEnd[0] + BW, MAIN.wEnd[1]], [MAIN.corner[0] + BW, MAIN.corner[1]], [MAIN.corner[0], MAIN.corner[1]], [MAIN.wEnd[0], MAIN.wEnd[1]]],
     { h, y, paints: { wall: [glassWall, endWall, glassWall, endWall], roof }, name: '본관 서쪽 날개' });
   // 북쪽 날개: 정면 = 안쪽(남쪽) 긴 면(서→동)
-  prism([[MAIN.corner[0] + BW, MAIN.corner[1] + BW], [MAIN.nEnd[0], MAIN.nEnd[1] + BW], [MAIN.nEnd[0], MAIN.nEnd[1]], [MAIN.corner[0] + BW, MAIN.corner[1]]],
+  const north = prism([[MAIN.corner[0] + BW, MAIN.corner[1] + BW], [MAIN.nEnd[0], MAIN.nEnd[1] + BW], [MAIN.nEnd[0], MAIN.nEnd[1]], [MAIN.corner[0] + BW, MAIN.corner[1]]],
     { h, y, paints: { wall: [glassWall, endWall, glassWall, endWall], roof }, name: '본관 북쪽 날개' });
   // 원통 코어: 두 날개 안쪽 모서리에 걸친 원기둥, 날개보다 한 층 높다. 첫 변이 카메라(남동) 쪽
   const drum = K.paintDrum({ floors, F, base: BASE }), cc = CC, R = CR, dir = DIR, ex = EX[0], ez = EX[1], s0 = S0, low = LOW;
   const side = 2 * R * Math.sin(Math.PI / 16), doorway = 0.79, head = 2.7;
   const core = prism(circle(cc[0], cc[1], R, 16, Math.PI / 4), { h: h + 1.35, y, holes: { 0: [[[side / 2 - doorway, 0.03], [side / 2 + doorway, 0.03], [side / 2 + doorway, head], [side / 2 - doorway, head]]] }, paints: { wall: [K.paintDrum({ floors, F, base: BASE, logo: true }), ...Array(15).fill(drum)], roof: K.paintFlatRoof('#e8e8e4') }, name: '본관 원통 코어' });
+  for (const part of [west, north, core]) H.glowing(part.group);
   if (flags.WALK) {
     const room = createMainLobby(H), { THREE, renderer } = H;
     const door = { centre: EX, normal: DIR, halfWidth: doorway - 0.12, floor: MAIN_Y };
@@ -250,8 +253,10 @@ function mainHall() {
   const surround = makeCard(arch[0], { paint: arch[1], paper: H.paper, thickness: 0.08, edgeWidth: 0.022, pxPerUnit: 178, seed: 728, folds: [] });
   const front = popup(null, null, { node: surround, height: head + 0.35, x: ex, z: ez, yaw: az, y, level: true, order: core.order, sight: false });
   front.group.name = 'main entrance surround';
-  const glass = makeCard(P2.shape.rect(2 * doorway + 0.07, head), { paint: K.paintEntranceGlass, paper: H.paper, thickness: 0.035, edgeWidth: 0, pxPerUnit: 140, seed: 729, folds: [] });
-  popup(null, null, { node: glass, height: head, x: ex - dir[0] * 0.74, z: ez - dir[1] * 0.74, yaw: az, y, level: true, order: core.order, sight: false });
+  const glass = makeCard(P2.shape.rect(2 * doorway + 0.07, head), { paint: K.paintEntranceGlass, paper: H.paper, thickness: 0.035, edgeWidth: 0, pxPerUnit: 140, seed: 729, folds: [], glowColor: '#fff4e5' });
+  const entryGlass = popup(null, null, { node: glass, height: head, x: ex - dir[0] * 0.74, z: ez - dir[1] * 0.74, yaw: az, y, level: true, order: core.order, sight: false });
+  H.glowing(entryGlass.group);
+  H.lamp(ex + dir[0] * 0.6, y + 2.35, ez + dir[1] * 0.6, 1, 7);
   // 화강암 계단: 현관에서 남동쪽 광장으로 내려가는 디딤판 카드(땅은 같은 기울기의 경사로라 걷기도 된다)
   for (let k = 0; k < STEPS; k++) {
     const sx = s0[0] + dir[0] * RUN * (k + 0.5), sz = s0[1] + dir[1] * RUN * (k + 0.5), sy = MAIN_Y + (LOW_Y - MAIN_Y) * (k + 0.5) / STEPS;
@@ -500,3 +505,23 @@ function buildWorld() {
 }
 
 H.start();
+
+const picker = document.getElementById('mood-picker');
+if (picker && !flags.TEST && !new URLSearchParams(location.search).has('capture')) {
+  const player = window.__papercraft, buttons = [...picker.querySelectorAll('button')];
+  const updateMoodUI = () => {
+    picker.hidden = player.location === 'lobby';
+    document.body.dataset.mood = picker.hidden ? '' : player.mood;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.mood === player.mood));
+  };
+  for (const button of buttons) button.addEventListener('click', () => {
+    const name = button.dataset.mood;
+    if (!player.setMood(name)) return;
+    const url = new URL(location.href);
+    if (name === 'spring') url.searchParams.delete('mood'); else url.searchParams.set('mood', name);
+    history.replaceState(history.state, '', url);
+    updateMoodUI();
+  });
+  player.onFirstPerson(updateMoodUI);
+  updateMoodUI();
+}

@@ -89,7 +89,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     e.prints++; e.ms += ms; e.px += w * h; printLog.set(k, e); printN++; printMs += ms; printPx += w * h;
   });
   const Q = new URLSearchParams(location.search);
-  const flags = { TEST: Q.has('test'), MOOD: Q.get('mood') || mood || 'day', WALK: Q.has('walk') || (play && !Q.has('still') && !Q.has('test')), DIAG: Q.get('diag') };
+  const flags = { TEST: Q.has('test'), MOOD: Object.hasOwn(moods, Q.get('mood')) || Q.get('mood') === 'day' ? Q.get('mood') : mood || 'day', WALK: Q.has('walk') || (play && !Q.has('still') && !Q.has('test')), DIAG: Q.get('diag') };
   flags.ROAM = flags.WALK || Q.has('roam');            // the camera can go anywhere: every row prints at full quality
   if (Q.has('capture')) document.getElementById('hint')?.remove();
 
@@ -470,18 +470,36 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     enableSoftShadows(lights.key, { softness: L.softness, maxPenumbra: L.maxPenumbra, blockerSamples: 8, filterSamples: 12 });   // [성능] 16/24 → 8/12: 그림자 계산이 화면 픽셀마다 40번 → 20번 (점 노이즈는 렌즈 블러가 덮는다)
     const post = new PaperPost(renderer, scene, camera, { haze: '#d8bf8e', hazeStart: 34, hazeEnd: 95, hazeAmount: 0.3, focusBand: 0.3, ramp: 0.3, maxBlur: 18,
       tint: [1.03, 0.985, 0.98], saturation: 0.96, greenDesat: 0.3, exposure: 0.82, contrast: 1.18, vignette: 0.03, ...lens });
-    const M = moods[flags.MOOD];
-    if (M) {
-      lights.key.color.set(M.key); lights.key.intensity = M.ki; lights.fill.color.set(M.fill); lights.fill.intensity = M.fi;
-      if (M.dir) lights.key.position.copy(lights.key.target.position).addScaledVector(new THREE.Vector3(...M.dir).normalize(), L.distance);
-      lights.sky.color.set(M.sky); lights.sky.groundColor.set(M.skyG); lights.sky.intensity = M.si;
-      PAPER_LIGHT.leak.value.set(M.leak); if (M.wrap) PAPER_LIGHT.wrap.value = M.wrap;
-      if (M.glow && flags.DIAG !== 'key') for (const gr of glowers) gr.traverse((o) => o.userData.setGlow?.(M.glow));
-      if (M.lamp && flags.DIAG !== 'key') for (const [x, y, z, k, d] of lamps) { const P = new THREE.PointLight('#ffb070', M.lamp * k, d, 1.0); P.position.set(x, y, z); scene.add(P); } // before the first render: the light count is fixed
-      Object.assign(post.o, M.post); post.apply();
+    const basePost = { ...post.o }, baseWrap = PAPER_LIGHT.wrap.value;
+    const keyOnly = flags.DIAG === 'key';
+    const practicals = keyOnly ? [] : lamps.map(([x, y, z, k, d]) => {
+      const lamp = new THREE.PointLight('#ffb070', 0, d, 1.0);
+      lamp.position.set(x, y, z); scene.add(lamp); return { lamp, k };
+    });
+    const keyOffset = new THREE.Vector3();
+    function applyOutdoorLens() {
+      Object.assign(post.o, basePost, moods[flags.MOOD]?.post);
+      if (FP.on) Object.assign(post.o, { maxBlur: 0, hazeStart: 14, hazeEnd: 120, hazeAmount: 0.75, vignette: 0.08, falloff: 0, falloffTint: 0 });
+      scene.background.set(FP.on ? post.o.haze : ground);
+      post.apply();
     }
-    // ?diag=key: the key light alone (look.md 8b), applied AFTER the mood so it holds in every mood
-    if (flags.DIAG === 'key') { lights.fill.intensity = 0; lights.sky.intensity = 0; PAPER_LIGHT.leak.value.set('#000000'); }
+    function setMood(name) {
+      if (inside || (name !== 'day' && !Object.hasOwn(moods, name))) return false;
+      flags.MOOD = name;
+      const M = moods[name];
+      lights.key.color.set(M?.key ?? L.key); lights.key.intensity = M?.ki ?? L.keyIntensity;
+      lights.fill.color.set(M?.fill ?? L.fill); lights.fill.intensity = keyOnly ? 0 : M?.fi ?? L.fillIntensity;
+      keyOffset.set(...(M?.dir ?? L.keyDir)).normalize();
+      lights.key.position.copy(lights.key.target.position).addScaledVector(keyOffset, L.distance);
+      lights.sky.color.set(M?.sky ?? L.sky); lights.sky.groundColor.set(M?.skyG ?? L.ground);
+      lights.sky.intensity = keyOnly ? 0 : M?.si ?? L.skyIntensity;
+      PAPER_LIGHT.leak.value.set(keyOnly ? '#000000' : M?.leak ?? L.leak);
+      PAPER_LIGHT.wrap.value = M?.wrap ?? baseWrap;
+      for (const gr of glowers) gr.traverse((o) => o.userData.setGlow?.(keyOnly ? 0 : M?.glow ?? 0.35));
+      for (const { lamp, k } of practicals) lamp.intensity = (M?.lamp ?? 0) * k;
+      applyOutdoorLens();
+      return true;
+    }
 
     // choreography: the nearest card lies on top of the flat stack, so it rises first; closing is the exact reverse
     const sound = new PaperSound();
@@ -528,6 +546,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     // WASD = 보는 쪽 기준 앞·뒤·옆걸음, ←→ = 고개 돌리기, 끌기 = 둘러보기. 렌즈는 넓게(약 65도), 흐림은 끄고 먼 곳만 아지랑이.
     const FP = { on: false, yaw: 0, pitch: -4, eyeY: 0, turn: 0, bob: 0, saved: null, listeners: [] };
     let inside = null;
+    setMood(flags.MOOD);
     const portalFrom = new THREE.Vector3();
     const EYE = heroHeight * 0.6;    // 눈높이 약 2.15: 다른 학생(키 약 2.5)의 눈과 같은 높이라 얼굴이 화면에 들어온다
     const DIST0 = view.dist;
@@ -537,6 +556,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       addEventListener('keydown', (e) => {
         if (inside && e.code === 'Escape' && !e.repeat) { leaveLobby(); e.preventDefault(); return; }
         if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) { setFP(!FP.on); e.preventDefault(); return; }
+        if (e.defaultPrevented) return;
         if (!KEYS[e.code] || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; keys.add(e.code); e.preventDefault(); });
       addEventListener('keyup', (e) => keys.delete(e.code));
       addEventListener('blur', resetPortalInput);
@@ -758,19 +778,17 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       if (inside || on === FP.on || !flags.WALK) return FP.on;
       FP.on = on;
       if (on) {
-        FP.saved = { near: camera.near, fov: camera.fov, bg: scene.background.clone(), o: { maxBlur: post.o.maxBlur, hazeStart: post.o.hazeStart, hazeEnd: post.o.hazeEnd, hazeAmount: post.o.hazeAmount, vignette: post.o.vignette, falloff: post.o.falloff, falloffTint: post.o.falloffTint } };
+        FP.saved = { near: camera.near };
         FP.yaw = heroPos.distanceTo(HERO0) < 0.5 && view.fpStartYaw != null ? view.fpStartYaw : THREE.MathUtils.radToDeg(heading + Math.PI); FP.pitch = 2; FP.eyeY = heroPos.y + EYE;   // 처음이면 장면이 정한 쪽(오르막)을 본다
         moved = true; looking = false; focusAt = null;
         hero.group.visible = false;                                   // 자기 몸 안에서 보지 않게
         camera.near = 0.08; camera.fov = fpFov(); camera.updateProjectionMatrix();
-        const haze = post.o.haze || '#e8d6dc';
-        Object.assign(post.o, { maxBlur: 0, hazeStart: 14, hazeEnd: 120, hazeAmount: 0.75, vignette: 0.08, falloff: 0, falloffTint: 0 }); post.apply();   // 좌우 빛 기울기는 눈앞에 초점이 있으면 화면 가운데 이음매가 된다: 끔
-        scene.background = new THREE.Color(haze);                      // 하늘 = 아지랑이 색: 먼 산이 하늘로 녹아든다
+        applyOutdoorLens();
         placeEye(0); shadowAt.copy(heroPos); fitShadow(lights, shadowAt);
       } else {
         const S = FP.saved; hero.group.visible = true;
         camera.near = S.near; camera.fov = LENS.fovY; camera.updateProjectionMatrix();
-        Object.assign(post.o, S.o); post.apply(); scene.background = S.bg;
+        applyOutdoorLens();
         zoneLive = false; follow(true); assistOff();
         placeCamera(view.yaw, view.pitch); shadowAt.copy(target); fitShadow(lights, shadowAt);
       }
@@ -942,6 +960,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
        *  acceleration, turning and blockers as the keys: capture.py's route= clips steer him along waypoints. */
       steer: (x, z) => { steering = x == null || (!x && !z) ? null : [x / Math.hypot(x, z), z / Math.hypot(x, z)]; },
       /** [디미고] 1인칭: firstPerson(true|false) 켜고 끔(지금 상태를 돌려줌), fp 상태, onFirstPerson(fn) 바뀔 때 알림, inputYaw() 조이스틱 방향 기준. */
+      setMood, get mood() { return flags.MOOD; },
       get location() { return inside ? 'lobby' : 'campus'; }, leaveLobby: () => leaveLobby(),
       firstPerson: (on) => setFP(on == null ? !FP.on : !!on), get fp() { return FP.on; }, fpView: FP, onFirstPerson: (fn) => FP.listeners.push(fn), inputYaw,
       place: (x, z) => { if (inside && z >= inside.room.exitZ) return null; const s = (inside?.room.walk ?? walk).surface(x, z); if (!s) return null; heroPos.set(x, s.y, z); if (inside) { placeEye(0); return s.y; } sync(); moved = true; follow(true); focusBlend = 1; assistOff(); updateAssist(0, true); if (FP.on) placeEye(0); return s.y; },

@@ -419,6 +419,16 @@ export function paintWing({ floors = 5, F = 0.85, base = 0.35, end = false } = {
         for (let i = 0; i <= n; i++) g.fillRect(x0 + pier + i * (W - 2 * pier) / n - 0.015, g0, 0.03, top - g0 - 0.35);
         for (let f = 0; f <= floors - 1; f++) g.fillRect(x0 + pier, g0 + f * F - 0.03, W - 2 * pier, 0.06);
       });
+      P.glow((g) => {
+        const n = Math.max(3, Math.round((W - 2 * pier) / 0.5)), cell = (W - 2 * pier) / n;
+        for (let f = 0; f < floors - 1; f++) for (let i = 0; i < n; i++) {
+          const k = (i * 17 + f * 29 + i * f * 3) % 31;
+          if (k >= 11) continue;
+          g.fillStyle = k < 6 ? '#ffce9f' : '#c9d8ff';
+          g.globalAlpha = 0.43 + k * 0.046;
+          g.fillRect(x0 + pier + i * cell + 0.038, g0 + f * F + 0.12, cell - 0.076, F - 0.25);
+        }
+      });
       // 1층: 벽돌 사이 띠창
       P.draw((g) => { g.fillStyle = '#4a5a5c'; g.fillRect(x0 + pier + 0.15, base + F * 0.3, W - 2 * pier - 0.3, F * 0.4); g.fillStyle = P2.rgba('#e8dcc8', 0.5); for (let x = x0 + pier + 0.6; x < x0 + W - pier - 0.2; x += 0.6) g.fillRect(x, base + F * 0.3, 0.03, F * 0.4); });
     } else {
@@ -438,8 +448,18 @@ export function paintDrum({ floors = 5, F = 0.85, base = 0.35, logo = false } = 
     P.draw((g) => { for (let f = 1; f < floors; f++) { const y = base + f * F; g.fillStyle = BG.glass; g.fillRect(x0 - 1, y + F * 0.22, W + 2, F * 0.56); g.fillStyle = P2.rgba(BG.glassL, 0.5); g.fillRect(x0 - 1, y + F * 0.6, W + 2, F * 0.08); } });
     P.draw((g) => { g.fillStyle = '#3a4e50'; g.fillRect(x0 - 1, base, W + 2, F * 0.8); });   // 1층 유리 현관 홀
     P.layer((g) => g.fillRect(x0 - 1, top - 0.75, W + 2, 1), '#f7f7f4', { lip: 0.7, depth: 0.5 });
+    P.glow((g) => {
+      for (let f = 1; f < floors; f++) for (let i = 0; i < 4; i++) {
+        if ((i + 2 * f + Math.round(W * 100)) % 5 > 1) continue;
+        g.fillStyle = '#dabab0';
+        g.fillRect(x0 + (i + 0.14) * W / 4, base + (f + 0.28) * F, W * 0.17, F * 0.45);
+      }
+    });
     if (logo) { const cx = x0 + W / 2, cy = top - 0.38, R = Math.min(0.3, W * 0.4);
-      P.layer((g) => { g.lineWidth = R * 0.3; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R * 0.62, 0.5, Math.PI * 1.85); g.stroke(); g.beginPath(); g.arc(cx + R * 0.1, cy, R * 0.22, 0, 7); g.fill(); }, BG.logo, { lip: 0.6, depth: 0.4 }); }
+      const spiral = (g) => { g.lineWidth = R * 0.3; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R * 0.62, 0.5, Math.PI * 1.85); g.stroke(); g.beginPath(); g.arc(cx + R * 0.1, cy, R * 0.22, 0, 7); g.fill(); };
+      P.layer(spiral, BG.logo, { lip: 0.6, depth: 0.4 });
+      P.glow((g) => { g.strokeStyle = g.fillStyle = '#a171ff'; spiral(g); });
+    }
     P.innerShade('#3a3a40', { alpha: 0.18, blurPx: 8 });
   };
 }
@@ -466,6 +486,11 @@ export function entrance(half, head) {
 export function paintEntranceGlass(P) {
   const { x0, x1, w, h } = P.box;
   P.gradient('#435f60', '#a6c2bb', 0);
+  P.glow((g) => {
+    const frames = [x0 + 0.046, -w * 0.26, 0, w * 0.26, x1 - 0.046];
+    g.fillStyle = '#d5c2a9';
+    for (let i = 1; i < frames.length; i++) g.fillRect(frames[i - 1] + 0.045, 0.13, frames[i] - frames[i - 1] - 0.09, h * 0.67);
+  });
   P.draw((g) => {
     g.fillStyle = '#557577'; g.fillRect(x0, h * 0.78, w, h * 0.22);
     g.fillStyle = '#d4e1c9'; g.fillRect(x0, h * 0.75, w, 0.033);
