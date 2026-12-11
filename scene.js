@@ -49,8 +49,8 @@ const H = createHarness({ ground: C.ground, stock: '#f7f1e6', mood: 'spring', mo
   view: { pitch: 32, dist: 165, yaw: 45, target: [-4.0, 16.0, 4.0], fpStartYaw: 12 },   // fpStartYaw: 1인칭을 처음 켜면 교문에서 오르막(본관 쪽)을 본다 testView: { dist: 34, target: [1, 2, -2] },
   bounds: { x0: -130, x1: 140, z0: -120, z1: 100 }, light: { shadowExtent: 90 },
   walkArea: { x0: -44, x1: 56, z0: -28, z1: 52 }, camBox: { x0: -16, x1: 12, z0: -4, z1: 24 }, subject: HERO_AT,
-  // 성능: 초점 흐림 탭 40 -> 24, 화면 접촉 그늘(SSAO) 끔, 샤픈 끔 (three-js.md 9장의 저사양 단계)
-  lens: { taps: 24, ao: 0, sharpen: 0, focusBand: 0.42, maxBlur: 14 } });
+  // 캠퍼스 전체를 더 선명하게: 초점 범위를 넓히고 흐림·색수차·노이즈를 줄인다.
+  lens: { taps: 16, ao: 0, sharpen: 0.12, focusBand: 0.68, maxBlur: 7, grain: 0.005, chroma: 0.16 } });
 const { walk, flags } = H;
 let RES = 1;
 

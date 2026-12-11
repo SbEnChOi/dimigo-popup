@@ -14,6 +14,7 @@
 // and map "papercraft/" in your page's import map to the folder that holds lib/ (the template's index.html maps it to ../../).
 import * as THREE from 'three';
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
+import { overviewRatio, adjustOverviewTier } from './overview-quality.mjs';
 import { paperTextures, paperMaterial, makeCard, crossCard, WalkField, fitShadow, hinge, paperLights, enableSoftShadows, PaperPost, PAPER_LIGHT, setPrintScale, cardClips } from 'papercraft/lib/paperkit-3d.js';
 import { PaperSound } from 'papercraft/lib/paper-sound.js';
 import { windSway } from 'papercraft/lib/paper-motion.js';
@@ -110,13 +111,14 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
   // window. ?ss=2 supersamples (renders at 2x and lets the browser downsample): review captures at the shipped frames'
   // edge smoothness; the live view on a retina screen gets the same from its pixel ratio.
   const SS = Math.max(1, Number(Q.get('ss')) || 1);
-  let DPR_CAP = Number(Q.get('dpr')) || 9;   // [성능] 자동 해상도: 느린 PC에서 프레임이 밀리면 화면 배율을 낮춘다(아래 렌더 루프)
+  const requestedDpr = Number(Q.get('dpr'));
+  const fixedDpr = Number.isFinite(requestedDpr) && requestedDpr > 0 ? requestedDpr : null;
   const pair = (s, re) => { const m = re.exec(String(s ?? '')); return m ? [Number(m[1]), Number(m[2])] : null; };
   const SIZE = pair(Q.get('size'), /^(\d+)x(\d+)$/i) || size;
   const ASPECT = (() => { const p = pair(Q.get('aspect') ?? aspect, /^([\d.]+)\s*[:x/]\s*([\d.]+)$/i); return p ? p[0] / p[1] : typeof aspect === 'number' ? aspect : null; })();
   function frameBox() {   // drawing size (CSS px; times pr = device px), its size on screen (cw x ch) and pixel ratio
     if (SIZE) { const k = Math.min(1, innerWidth / SIZE[0], innerHeight / SIZE[1]); return { w: SIZE[0], h: SIZE[1], cw: SIZE[0] * k, ch: SIZE[1] * k, pr: SS }; }
-    const pr = Math.min(3, Math.min(devicePixelRatio, 1.25, DPR_CAP) * SS);   // [성능] 2 -> 1.25: 레티나에서 픽셀 수가 2.56배 줄어 후처리 비용이 크게 준다(캡처 ?ss=2는 그대로)
+    const pr = Math.min(3, Math.min(devicePixelRatio, 1.25, fixedDpr ?? Infinity) * SS);
     if (ASPECT) { const cw = Math.min(innerWidth, innerHeight * ASPECT), ch = cw / ASPECT; return { w: Math.round(cw), h: Math.round(ch), cw, ch, pr }; }
     return { w: innerWidth, h: innerHeight, cw: innerWidth, ch: innerHeight, pr };
   }
@@ -792,6 +794,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
         zoneLive = false; follow(true); assistOff();
         placeCamera(view.yaw, view.pitch); shadowAt.copy(target); fitShadow(lights, shadowAt);
       }
+      resetPerf(); resizeBuffers(frameBox());
       for (const fn of FP.listeners) fn(on);
       return on;
     }
@@ -847,16 +850,26 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     }
     // the frame: drawing size and letterbox, the lens for its shape (the short side keeps it), the overview swung toward
     // the subject, the follow offset, and the lens's blur band
-    function resize() {
-      const b = frameBox(), el = renderer.domElement;
-      renderer.setPixelRatio(inside ? H.lobby.pixelRatio(b, SS, Boolean(SIZE)) : b.pr);
+    const adaptiveOverview = !SIZE && !fixedDpr && !Q.has('ss') && !Q.has('capture');
+    let overviewTier = 0, perfN = 0, perfT = 0, smoothMs = 0;
+    const resetPerf = () => { perfN = perfT = smoothMs = 0; };
+    function resizeBuffers(b) {
+      const pr = inside ? H.lobby.pixelRatio(b, SS, Boolean(SIZE))
+        : !FP.on && adaptiveOverview ? overviewRatio(b.w, b.h, devicePixelRatio, overviewTier) : b.pr;
+      if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
       renderer.setSize(b.w, b.h, false);
+      if (!inside) post.setSize(b.w, b.h);
+    }
+    function resize() {
+      resetPerf();
+      const b = frameBox(), el = renderer.domElement;
+      resizeBuffers(b);
       Object.assign(el.style, { position: 'absolute', width: b.cw + 'px', height: b.ch + 'px', left: (innerWidth - b.cw) / 2 + 'px', top: (innerHeight - b.ch) / 2 + 'px' });
       const L = lensFor(b.w / b.h), shape = Math.abs(L.aspect - LENS.aspect) > 1e-3;
       LENS = L; camera.aspect = L.aspect; camera.fov = FP.on ? fpFov() : L.fovY; camera.updateProjectionMatrix();
       [FO[0], FO[1]] = followFor(L);
       if (shape) { TARGET0.copy(aimed(L)); if (!moved && !looking) { target.copy(TARGET0); placeCamera(view.yaw, view.pitch); } }
-      if (!inside) post.setSize(b.w, b.h); post.bandScale = 1 / L.tall; post.magnify = L.mag;
+      post.bandScale = 1 / L.tall; post.magnify = L.mag;
       Object.assign(frame, { w: b.w, h: b.h, aspect: L.aspect, fovY: L.fovY, wide: L.wide, tall: L.tall, lat: L.lat, mag: L.mag });
       drawSafe(b);
     }
@@ -870,19 +883,24 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     }
     if (walkArea && (heroPos.x < walkArea.x0 || heroPos.x > walkArea.x1 || heroPos.z < walkArea.z0 || heroPos.z > walkArea.z1)) console.warn('papercraft: the hero starts outside walkArea: he cannot move');
     let last = performance.now(), auto = true;
-    // [성능] 자동 해상도: 2초 동안 평균 프레임이 24 ms(약 42 fps)보다 길면 화면 배율을 15 %씩 낮춘다(최저 0.7). 캡처(?size)는 그대로.
-    let perfN = 0, perfT = 0;
+    document.addEventListener('visibilitychange', resetPerf);
     const perfCheck = (ms) => {
-      if (inside || SIZE || Q.has('dpr') || document.hidden) { perfN = perfT = 0; return; }
+      if (!adaptiveOverview || FP.on || inside || document.hidden || time < 3 || ms <= 0) return;
       perfN++; perfT += Math.min(ms, 100);
       if (perfT < 2000) return;
-      const avg = perfT / perfN; perfN = 0; perfT = 0;
-      const cur = renderer.getPixelRatio();
-      if (avg > 24 && cur > 0.72) { DPR_CAP = Math.max(0.7, cur * 0.85); resize(); console.info(`papercraft: ${avg.toFixed(0)} ms/frame → 화면 배율 ${DPR_CAP.toFixed(2)}`); }
+      const avg = perfT / perfN;
+      smoothMs = avg <= 19 ? smoothMs + perfT : 0;
+      const next = adjustOverviewTier(overviewTier, avg, avg > 36 ? perfT : smoothMs);
+      perfN = perfT = 0;
+      if (next === overviewTier) return;
+      overviewTier = next;
+      resetPerf();
+      const b = frameBox();
+      if (overviewRatio(b.w, b.h, devicePixelRatio, overviewTier) !== renderer.getPixelRatio()) resizeBuffers(b);
     };
     renderer.setAnimationLoop((now) => { if (!auto) return; const ms = now - last, dt = Math.min(0.05, Math.max(0, ms / 1000)); step(dt); last = now; render(dt); perfCheck(ms); }); // dt clamped to [0, 50 ms]
     function restart() { // a full reset: hinges flat, the hero back at his start, the camera on its first view
-      leaveLobby(true);
+      resetPerf(); leaveLobby(true);
       if (FP.on) setFP(false);
       time = 0; for (const h of hinges) h.reset(0);
       heroPos.copy(HERO0); sync(); facing = 1; hero.pivot.scale.x = 1; moved = false; looking = false; view.dist = DIST0;
